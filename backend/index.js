@@ -1,12 +1,21 @@
 const express   = require('express');
 const cors      = require('cors');
+const helmet    = require('helmet');
 const rateLimit = require('express-rate-limit');
 const path      = require('path');
 require('dotenv').config();
 
 const app = express();
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',');
+// A app corre atrás do proxy reverso do Railway — sem isto, o req.ip (usado
+// pelo rate limiter) via sempre o IP interno do proxy, não o do cliente real.
+app.set('trust proxy', 1);
+
+// crossOriginEmbedderPolicy desligado para não arriscar bloquear o carregamento
+// das Google Fonts (@import no CSS) por via de COEP.
+app.use(helmet({ crossOriginEmbedderPolicy: false }));
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,https://gym-checkin-production.up.railway.app').split(',');
 
 app.use(cors({
   origin: (origin, cb) => {

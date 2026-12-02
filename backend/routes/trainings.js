@@ -20,7 +20,7 @@ router.get('/', auth, async (req, res) => {
       WHERE fc.active = true AND cc.count > 0
     `);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST upsert contagem de compensações para um cliente
@@ -35,7 +35,7 @@ router.post('/:client_id', auth, async (req, res) => {
       RETURNING *
     `, [req.params.client_id, val]);
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 module.exports = router;

@@ -30,7 +30,7 @@ router.get('/clients', auth, async (req, res) => {
       ORDER BY fc.name
     `);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/clients', auth, async (req, res) => {
@@ -42,7 +42,7 @@ router.post('/clients', auth, async (req, res) => {
       [name, type||'PT', sessions||'1x', has_pack||false, has_insurance||false, has_invoice||false, professor_id||null, standard_value||0, value_to_professor||0, insurance_month||null, insurance_year||null]
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.put('/clients/:id', auth, async (req, res) => {
@@ -71,7 +71,7 @@ router.put('/clients/:id', auth, async (req, res) => {
     }
 
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── VALORES MENSAIS ───────────────────────────────────────────────────
@@ -90,7 +90,7 @@ router.get('/values', auth, async (req, res) => {
          WHERE fv.year=$1`;
     const { rows } = await db.query(q, month ? [month, year] : [year]);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/values', auth, async (req, res) => {
@@ -116,7 +116,7 @@ router.post('/values', auth, async (req, res) => {
       );
     }
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // Copiar valores do mês anterior (ou do standard) para um mês
@@ -167,7 +167,7 @@ router.post('/values/copy-month', auth, async (req, res) => {
       );
     }
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── PAGAMENTOS ────────────────────────────────────────────────────────
@@ -179,7 +179,7 @@ router.get('/payments', auth, async (req, res) => {
       : 'SELECT fp.*,fc.name,fc.type FROM financial_payments fp JOIN financial_clients fc ON fp.client_id=fc.id WHERE fp.year=$1';
     const { rows } = await db.query(q, month ? [month, year] : [year]);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/payments', auth, async (req, res) => {
@@ -193,7 +193,7 @@ router.post('/payments', auth, async (req, res) => {
       [client_id, month, year, paid, payment_date||'']
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.delete('/payments/reset', auth, async (req, res) => {
@@ -201,7 +201,7 @@ router.delete('/payments/reset', auth, async (req, res) => {
     const { month, year=new Date().getFullYear() } = req.body;
     await db.query('DELETE FROM financial_payments WHERE month=$1 AND year=$2', [month, year]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── CUSTOS FIXOS ──────────────────────────────────────────────────────
@@ -213,7 +213,7 @@ router.get('/costs', auth, async (req, res) => {
       : 'SELECT * FROM financial_costs WHERE year=$1 ORDER BY month,type,label';
     const { rows } = await db.query(q, month ? [month, year] : [year]);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/costs', auth, async (req, res) => {
@@ -226,14 +226,14 @@ router.post('/costs', auth, async (req, res) => {
       [month, year, label, value, type, expense_date||null]
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.delete('/costs/:id', auth, async (req, res) => {
   try {
     await db.query('DELETE FROM financial_costs WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── PROFESSORES ───────────────────────────────────────────────────────
@@ -241,7 +241,7 @@ router.get('/teachers', auth, async (req, res) => {
   try {
     const { rows } = await db.query('SELECT * FROM teachers ORDER BY name');
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/teachers', auth, async (req, res) => {
@@ -249,14 +249,14 @@ router.post('/teachers', auth, async (req, res) => {
     const { name } = req.body;
     const { rows } = await db.query('INSERT INTO teachers (name) VALUES ($1) RETURNING *', [name]);
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.delete('/teachers/:id', auth, async (req, res) => {
   try {
     await db.query('DELETE FROM teachers WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.get('/teacher-costs', auth, async (req, res) => {
@@ -267,7 +267,7 @@ router.get('/teacher-costs', auth, async (req, res) => {
       : 'SELECT ftc.*,t.name FROM financial_teacher_costs ftc JOIN teachers t ON ftc.teacher_id=t.id WHERE ftc.year=$1';
     const { rows } = await db.query(q, month ? [month, year] : [year]);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/teacher-costs', auth, async (req, res) => {
@@ -280,7 +280,7 @@ router.post('/teacher-costs', auth, async (req, res) => {
       [teacher_id, month, year, value]
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.put('/teachers/:id/session-value', auth, async (req, res) => {
@@ -288,7 +288,7 @@ router.put('/teachers/:id/session-value', auth, async (req, res) => {
     const { value_per_session } = req.body;
     const { rows } = await db.query('UPDATE teachers SET value_per_session=$1 WHERE id=$2 RETURNING *', [value_per_session, req.params.id]);
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── TOTAIS MENSAIS DE PROFESSORES ─────────────────────────────────────
@@ -300,7 +300,7 @@ router.get('/teacher-month-totals', auth, async (req, res) => {
       [month, year]
     );
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/teacher-month-totals', auth, async (req, res) => {
@@ -315,7 +315,7 @@ router.post('/teacher-month-totals', auth, async (req, res) => {
       [teacher_id, month, year, Number(session_count)||0, is_expense||false]
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── SESSÕES DE PROFESSORES ────────────────────────────────────────────
@@ -329,7 +329,7 @@ router.get('/teacher-sessions', auth, async (req, res) => {
       [teacher_id, month, year]
     );
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.get('/teacher-sessions/month', auth, async (req, res) => {
@@ -342,7 +342,7 @@ router.get('/teacher-sessions/month', auth, async (req, res) => {
       [month, year]
     );
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.post('/teacher-sessions', auth, async (req, res) => {
@@ -354,14 +354,14 @@ router.post('/teacher-sessions', auth, async (req, res) => {
       [teacher_id, session_date, month, year, notes||'']
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 router.delete('/teacher-sessions/:id', auth, async (req, res) => {
   try {
     await db.query('DELETE FROM financial_teacher_sessions WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // ── RESUMO ANUAL ──────────────────────────────────────────────────────
@@ -415,7 +415,7 @@ router.get('/annual', auth, async (req, res) => {
       return { month, previsto, recebido, custos, lucro: recebido-custos };
     });
     res.json(result);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 module.exports = router;

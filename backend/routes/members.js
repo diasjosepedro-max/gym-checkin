@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
       ORDER BY m.name
     `);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST criar membro + cliente financeiro
@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
     );
 
     res.json(member);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // PUT renomear membro (atualiza também financial_clients que liga por nome)
@@ -76,7 +76,7 @@ router.put('/:id', async (req, res) => {
     );
 
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // DELETE remover membro
@@ -84,7 +84,7 @@ router.delete('/:id', async (req, res) => {
   try {
     await db.query('DELETE FROM members WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 module.exports = router;

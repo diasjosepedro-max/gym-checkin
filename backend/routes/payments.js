@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
       [month || null]
     );
     res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST ou PUT marcar pagamento
@@ -33,7 +33,7 @@ router.post('/', async (req, res) => {
       [member_id, month, paid]
     );
     res.json(rows[0]);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 module.exports = router;

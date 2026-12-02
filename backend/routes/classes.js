@@ -40,7 +40,7 @@ router.get('/overrides', async (req, res) => {
       LEFT JOIN teachers t ON cwo.teacher_id = t.id
       WHERE cwo.week_date = $1`, [week]);
     res.json(rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // GET todas as aulas com membros (permanentes + sessões avulsas desta semana)
@@ -66,7 +66,7 @@ router.get('/', async (req, res) => {
     }
 
     res.json(classes);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST criar aula
@@ -90,7 +90,7 @@ router.post('/', async (req, res) => {
       }
     }
     res.json(cls);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // PUT atualizar aula
@@ -114,7 +114,7 @@ router.put('/:id', async (req, res) => {
       }
     }
     res.json(rows[0]);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST definir membros de aula a partir de clientes financeiros (find-or-create member)
@@ -137,7 +137,7 @@ router.post('/:id/set-financial-members', async (req, res) => {
       await db.query('INSERT INTO class_members (class_id, member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.params.id, memberId]);
     }
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // POST override semanal de aula
@@ -153,7 +153,7 @@ router.post('/:id/override', async (req, res) => {
       [req.params.id, week_date, name, time, duration, color, teacher_id || null]
     );
     res.json(rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 // DELETE remover aula
@@ -161,7 +161,7 @@ router.delete('/:id', async (req, res) => {
   try {
     await db.query('DELETE FROM classes WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
 module.exports = router;
