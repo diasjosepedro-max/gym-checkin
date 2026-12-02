@@ -160,7 +160,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
   background:var(--card);
   border:1px solid var(--border);
   border-radius:14px;
-  padding:18px 20px;
+  padding:clamp(12px,3.5vw,18px) clamp(12px,4vw,20px);
   margin-bottom:12px;
   box-shadow:var(--shadow);
 }
@@ -229,7 +229,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
   background:var(--card);
   border:1px solid var(--border);
   border-radius:14px;
-  padding:15px 18px;margin-bottom:10px;
+  padding:clamp(11px,3vw,15px) clamp(12px,3.5vw,18px);margin-bottom:10px;
   box-shadow:var(--shadow);
   transition:box-shadow .15s;
 }
