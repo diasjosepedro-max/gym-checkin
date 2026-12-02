@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import api from '../api';
 
 const DAYS   = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const DSHORT = ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
 const PALETTE = ['#C49A2A','#e74c3c','#1abc9c','#f39c12','#8e44ad','#e67e22','#16a085','#e91e63','#2980b9','#d35400','#27ae60','#f1c40f'];
-const S = 6, E = 22, PX = 60, TW = 44, CW = 130;
+const S = 6, E = 22, TW = 40, HEADER_H = 34, MIN_PX = 24;
 
 function todayKey() { return new Date().toISOString().slice(0,10); }
 function todayIdx() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
@@ -43,6 +43,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const [editForm, setEditForm] = useState({});
   const [weekOnly, setWeekOnly] = useState(false);
   const [busy, setBusy] = useState(new Set());
+  const scrollRef = useRef(null);
+  const [boxH, setBoxH] = useState(null);
+  const [rowPx, setRowPx] = useState(44);
   const isBusy = k => busy.has(k);
   const run = async (key, fn) => {
     if (busy.has(key)) return;
@@ -55,6 +58,27 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const tIdx  = todayIdx();
 
   useEffect(() => { loadOverrides(); loadFinancialClients(); }, []);
+
+  // Mede o espaço vertical disponível para o quadro caber sem scroll,
+  // e deriva a altura de cada linha de hora a partir desse espaço.
+  useLayoutEffect(() => {
+    function recompute() {
+      const el = scrollRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const available = Math.max(HEADER_H + MIN_PX*(E-S)*0.6, window.innerHeight - top - 10);
+      setBoxH(available);
+      setRowPx(Math.max(MIN_PX, Math.floor((available - HEADER_H) / (E - S))));
+    }
+    recompute();
+    window.addEventListener('resize', recompute);
+    window.addEventListener('orientationchange', recompute);
+    document.fonts?.ready?.then(recompute).catch(() => {});
+    return () => {
+      window.removeEventListener('resize', recompute);
+      window.removeEventListener('orientationchange', recompute);
+    };
+  }, []);
 
   useEffect(() => {
     if (modal && !editing) {
@@ -187,6 +211,8 @@ export default function Schedule({ members, teachers, classes, reload }) {
     });
   }
 
+  const scale = rowPx / 60; // px por minuto, derivado da altura de linha medida
+
   return (
     <div>
       <div className="sec-title">
@@ -194,24 +220,24 @@ export default function Schedule({ members, teachers, classes, reload }) {
         <span className="today-label">{new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()}</span>
       </div>
 
-      <div className="sch-scroll">
-        <div className="sch-grid" style={{ gridTemplateColumns: `${TW}px repeat(7,${CW}px)`, gridTemplateRows: `38px repeat(${E-S},${PX}px)`, minWidth: TW+7*CW }}>
+      <div className="sch-scroll" ref={scrollRef} style={boxH ? { height:boxH, overflow:'hidden' } : undefined}>
+        <div className="sch-grid" style={{ gridTemplateColumns: `${TW}px repeat(7,1fr)`, gridTemplateRows: `${HEADER_H}px repeat(${E-S},${rowPx}px)`, height:'100%' }}>
 
           <div style={{ gridColumn:1, gridRow:1, position:'sticky', top:0, left:0, zIndex:30, background:'var(--card)', borderRight:'1px solid var(--border)', borderBottom:'2px solid var(--border2)' }}/>
 
           {DAYS.map((_,i) => {
             const isT = i === tIdx;
             return (
-              <div key={i} style={{ gridColumn:i+2, gridRow:1, position:'sticky', top:0, zIndex:20, background: isT ? 'rgba(133,168,0,0.07)' : 'var(--card)', borderRight:'1px solid var(--border)', borderBottom:`2px solid ${isT?'var(--accent)':'var(--border2)'}`, display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
-                <span style={{ fontWeight:900, fontSize:11, letterSpacing:2, color: isT ? 'var(--accent)' : 'var(--muted)' }}>{DSHORT[i]}</span>
-                {isT && <span style={{ fontSize:8, background:'var(--accent)', color:'#fff', padding:'1px 5px', borderRadius:8, fontWeight:700 }}>HOJE</span>}
+              <div key={i} style={{ gridColumn:i+2, gridRow:1, position:'sticky', top:0, zIndex:20, background: isT ? 'rgba(133,168,0,0.07)' : 'var(--card)', borderRight:'1px solid var(--border)', borderBottom:`2px solid ${isT?'var(--accent)':'var(--border2)'}`, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:1, overflow:'hidden' }}>
+                <span style={{ fontWeight:900, fontSize:11, letterSpacing:1, color: isT ? 'var(--accent)' : 'var(--muted)' }}>{DSHORT[i]}</span>
+                {isT && <span style={{ fontSize:7, background:'var(--accent)', color:'#fff', padding:'0 4px', borderRadius:8, fontWeight:700, lineHeight:1.4 }}>HOJE</span>}
               </div>
             );
           })}
 
           {Array.from({length: E-S}, (_,h) => (
-            <div key={h} style={{ gridColumn:1, gridRow:h+2, position:'sticky', left:0, zIndex:10, background:'var(--card)', borderRight:'1px solid var(--border)', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', padding:'3px 6px 0 0' }}>
-              <span style={{ fontFamily:'monospace', fontSize:9, color:'var(--dim)' }}>{String(S+h).padStart(2,'0')}:00</span>
+            <div key={h} style={{ gridColumn:1, gridRow:h+2, position:'sticky', left:0, zIndex:10, background:'var(--card)', borderRight:'1px solid var(--border)', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'flex-start', justifyContent:'flex-end', padding:'2px 4px 0 0', overflow:'hidden' }}>
+              <span style={{ fontFamily:'monospace', fontSize:8, color:'var(--dim)' }}>{String(S+h).padStart(2,'0')}:00</span>
             </div>
           ))}
 
@@ -222,25 +248,25 @@ export default function Schedule({ members, teachers, classes, reload }) {
             const dayCls = effectiveClasses.filter(c => c.day === dayIdx);
 
             return (
-              <div key={dayIdx} style={{ gridColumn:dayIdx+2, gridRow:`2/${E-S+2}`, position:'relative', borderRight:'1px solid var(--border)', backgroundImage:`repeating-linear-gradient(to bottom,transparent 0,transparent ${PX-1}px,var(--border) ${PX-1}px,var(--border) ${PX}px)`, backgroundColor: isT ? 'rgba(133,168,0,0.03)' : undefined }}>
+              <div key={dayIdx} style={{ gridColumn:dayIdx+2, gridRow:`2/${E-S+2}`, position:'relative', borderRight:'1px solid var(--border)', backgroundImage:`repeating-linear-gradient(to bottom,transparent 0,transparent ${rowPx-1}px,var(--border) ${rowPx-1}px,var(--border) ${rowPx}px)`, backgroundColor: isT ? 'rgba(133,168,0,0.03)' : undefined }}>
 
                 {isT && nowM > S*60 && nowM < E*60 && (
                   <>
-                    <div style={{ position:'absolute', left:-4, top:nowM-S*60-4, width:8, height:8, borderRadius:'50%', background:'var(--accent)', zIndex:6, pointerEvents:'none' }}/>
-                    <div style={{ position:'absolute', left:0, right:0, top:nowM-S*60, height:2, background:'var(--accent)', zIndex:5, pointerEvents:'none', opacity:.8 }}/>
+                    <div style={{ position:'absolute', left:-4, top:(nowM-S*60)*scale-4, width:8, height:8, borderRadius:'50%', background:'var(--accent)', zIndex:6, pointerEvents:'none' }}/>
+                    <div style={{ position:'absolute', left:0, right:0, top:(nowM-S*60)*scale, height:2, background:'var(--accent)', zIndex:5, pointerEvents:'none', opacity:.8 }}/>
                   </>
                 )}
 
                 {positionClasses(dayCls).map(({ cls, lp, wp }) => {
-                  const top  = toMins(cls.time) - S*60;
-                  const h    = Math.max(cls.duration, 22);
+                  const top  = (toMins(cls.time) - S*60) * scale;
+                  const h    = Math.max(cls.duration * scale, 20);
                   const total = (cls.allowed_members || []).length;
                   const color = cls.color || '#85a800';
-                  const compact = h < 50;
+                  const compact = h < 46;
                   const hasOverride = overrides.some(o => o.class_id === cls.id);
 
                   return (
-                    <div key={cls.id} onClick={() => openModal(cls)} style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'pointer', overflow:'hidden', padding: compact ? '3px 5px' : '5px 7px', touchAction:'manipulation' }}>
+                    <div key={cls.id} onClick={() => openModal(cls)} style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'pointer', overflow:'hidden', padding: compact ? '2px 4px' : '5px 7px', touchAction:'manipulation' }}>
                       <div style={{ fontWeight:700, fontSize:compact?10:12, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {cls.name.toUpperCase()}
                         {hasOverride && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>~</span>}
