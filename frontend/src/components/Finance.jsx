@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import api from '../api';
 
@@ -336,35 +336,32 @@ export default function Finance() {
 
       {/* ── ANUAL ─────────────────────────────────────── */}
       {view==='annual' && (
-        <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto'}}>
-          <table style={{width:'100%',borderCollapse:'collapse',minWidth:480}}>
-            <thead><tr style={{background:'var(--card2)'}}>
-              {['Mês','Previsto','Recebido','Custos','Lucro'].map((h,i)=>(
-                <th key={h} style={{textAlign:i===0?'left':'right',fontSize:10,fontWeight:500,letterSpacing:2,textTransform:'uppercase',color:'var(--muted)',padding:'9px 12px',borderBottom:'1px solid var(--border)'}}>{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {annualData.map(r=>(
-                <tr key={r.month} style={{borderBottom:'1px solid var(--border)',background:r.month===month?'var(--accent-bg)':undefined}}>
-                  <td style={{padding:'9px 12px',fontSize:12,fontWeight:r.month===month?700:400}}>{r.month}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--muted)'}}>{fmt(r.previsto)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--green)'}}>{fmt(r.recebido)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--red)'}}>{fmt(r.custos)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:r.lucro>=0?'var(--green)':'var(--red)',fontWeight:600}}>{fmt(r.lucro)}</td>
-                </tr>
-              ))}
-              {annualData.length>0&&(()=>{
-                const tot=annualData.reduce((a,r)=>({previsto:a.previsto+r.previsto,recebido:a.recebido+r.recebido,custos:a.custos+r.custos,lucro:a.lucro+r.lucro}),{previsto:0,recebido:0,custos:0,lucro:0});
-                return <tr style={{background:'var(--card2)',fontWeight:700,borderTop:'2px solid var(--border2)'}}>
-                  <td style={{padding:'9px 12px',fontSize:12}}>TOTAL</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--muted)'}}>{fmt(tot.previsto)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--green)'}}>{fmt(tot.recebido)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:'var(--red)'}}>{fmt(tot.custos)}</td>
-                  <td style={{padding:'9px 12px',fontSize:12,textAlign:'right',color:tot.lucro>=0?'var(--green)':'var(--red)'}}>{fmt(tot.lucro)}</td>
-                </tr>;
-              })()}
-            </tbody>
-          </table>
+        <div style={{display:'flex',flexDirection:'column',gap:8}}>
+          {annualData.map(r=>(
+            <div key={r.month} className="cls-row" style={{padding:'12px 16px',marginBottom:0,background:r.month===month?'var(--accent-bg)':undefined,borderLeft:r.month===month?'3px solid var(--accent)':'3px solid transparent'}}>
+              <div style={{fontWeight:r.month===month?700:600,fontSize:14,marginBottom:8}}>{r.month}</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(80px,1fr))',gap:8}}>
+                <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Previsto</div><div style={{fontSize:13,color:'var(--muted)'}}>{fmt(r.previsto)}</div></div>
+                <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Recebido</div><div style={{fontSize:13,color:'var(--green)'}}>{fmt(r.recebido)}</div></div>
+                <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Custos</div><div style={{fontSize:13,color:'var(--red)'}}>{fmt(r.custos)}</div></div>
+                <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro</div><div style={{fontSize:13,fontWeight:600,color:r.lucro>=0?'var(--green)':'var(--red)'}}>{fmt(r.lucro)}</div></div>
+              </div>
+            </div>
+          ))}
+          {annualData.length>0&&(()=>{
+            const tot=annualData.reduce((a,r)=>({previsto:a.previsto+r.previsto,recebido:a.recebido+r.recebido,custos:a.custos+r.custos,lucro:a.lucro+r.lucro}),{previsto:0,recebido:0,custos:0,lucro:0});
+            return (
+              <div className="cls-row" style={{padding:'12px 16px',marginBottom:0,background:'var(--card2)',borderTop:'2px solid var(--border2)'}}>
+                <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>TOTAL</div>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(80px,1fr))',gap:8}}>
+                  <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Previsto</div><div style={{fontSize:13,fontWeight:700,color:'var(--muted)'}}>{fmt(tot.previsto)}</div></div>
+                  <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Recebido</div><div style={{fontSize:13,fontWeight:700,color:'var(--green)'}}>{fmt(tot.recebido)}</div></div>
+                  <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Custos</div><div style={{fontSize:13,fontWeight:700,color:'var(--red)'}}>{fmt(tot.custos)}</div></div>
+                  <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro</div><div style={{fontSize:13,fontWeight:700,color:tot.lucro>=0?'var(--green)':'var(--red)'}}>{fmt(tot.lucro)}</div></div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -536,22 +533,16 @@ export default function Finance() {
             ))}
           </div>
 
-          <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto'}}>
-            <table style={{width:'100%',borderCollapse:'collapse',minWidth:560}}>
-              <thead><tr style={{background:'var(--card2)'}}>
-                {['Cliente','Habitus','Professor','Data','Estado'].map((h,i)=>(
-                  <th key={h} style={{textAlign:i>=1&&i<=2?'right':i===4?'right':'left',fontSize:10,fontWeight:500,letterSpacing:2,textTransform:'uppercase',color:'var(--muted)',padding:'9px 12px',borderBottom:'1px solid var(--border)'}}>{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {tableClients.length===0
-                  ? <tr><td colSpan={5} style={{textAlign:'center',padding:32,color:'var(--muted)',fontSize:13}}>Nenhum cliente neste filtro.</td></tr>
-                  : tableClients.map(c=>{
-                    const p=isPaid(c.id); const tag=getTag(c.type);
-                    const isEditing=editVal===c.id;
-                    return(<Fragment key={c.id}>
-                      <tr key={c.id} style={{opacity:p?0.55:1,borderBottom:isEditing?'none':'1px solid var(--border)'}}>
-                        <td style={{padding:'10px 12px',fontSize:12}}>
+          <div style={{display:'flex',flexDirection:'column',gap:10}}>
+            {tableClients.length===0
+              ? <div style={{textAlign:'center',padding:32,color:'var(--muted)',fontSize:13,border:'1px solid var(--border)',borderRadius:10}}>Nenhum cliente neste filtro.</div>
+              : tableClients.map(c=>{
+                  const p=isPaid(c.id); const tag=getTag(c.type);
+                  const isEditing=editVal===c.id;
+                  return (
+                    <div key={c.id} className="cls-row" style={{marginBottom:0,opacity:p?0.6:1,borderLeft:`3px solid ${p?'var(--green)':'var(--border)'}`}}>
+                      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10,flexWrap:'wrap',marginBottom:10}}>
+                        <div style={{flex:'1 1 180px',minWidth:0}}>
                           <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
                             {editingName === c.id ? (
                               <div style={{display:'flex',gap:4,alignItems:'center'}}>
@@ -560,22 +551,22 @@ export default function Finance() {
                                   value={editNameVal}
                                   onChange={e=>setEditNameVal(e.target.value)}
                                   onKeyDown={e=>{if(e.key==='Enter')saveClientName(c);if(e.key==='Escape')setEditingName(null);}}
-                                  style={{padding:'2px 7px',borderRadius:6,border:'1px solid var(--accent)',fontSize:12,fontFamily:'inherit',width:140}}
+                                  style={{padding:'2px 7px',borderRadius:6,border:'1px solid var(--accent)',fontSize:13,fontFamily:'inherit',width:140}}
                                 />
-                                <button onClick={()=>saveClientName(c)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:5,padding:'2px 7px',fontSize:11,cursor:'pointer'}}>✓</button>
-                                <button onClick={()=>setEditingName(null)} style={{background:'none',border:'1px solid var(--border)',color:'var(--muted)',borderRadius:5,padding:'2px 6px',fontSize:11,cursor:'pointer'}}>✕</button>
+                                <button onClick={()=>saveClientName(c)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:5,padding:'4px 9px',fontSize:12,cursor:'pointer'}}>✓</button>
+                                <button onClick={()=>setEditingName(null)} style={{background:'none',border:'1px solid var(--border)',color:'var(--muted)',borderRadius:5,padding:'4px 8px',fontSize:12,cursor:'pointer'}}>✕</button>
                               </div>
                             ) : (
                               <span style={{display:'flex',alignItems:'center',gap:4}}>
-                                {c.name}
-                                <button onClick={()=>{setEditingName(c.id);setEditNameVal(c.name);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--muted)',fontSize:11,padding:'0 2px',lineHeight:1}} title="Editar nome">✎</button>
+                                <span style={{fontWeight:700,fontSize:15}}>{c.name}</span>
+                                <button onClick={()=>{setEditingName(c.id);setEditNameVal(c.name);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--muted)',fontSize:13,padding:'2px 4px',lineHeight:1}} title="Editar nome">✎</button>
                               </span>
                             )}
                             <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
                             {c.has_pack&&<span style={{background:'#EAF3DE',color:'#3B6D11',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>PACK</span>}
                             {c.has_insurance && (
                               editingInsurance === c.id ? (
-                                <span style={{display:'flex',gap:3,alignItems:'center'}} onClick={e=>e.stopPropagation()}>
+                                <span style={{display:'flex',gap:3,alignItems:'center',flexWrap:'wrap'}} onClick={e=>e.stopPropagation()}>
                                   <select className="input" style={{padding:'1px 3px',fontSize:9,height:20}} value={editInsuranceVal.month} onChange={e=>setEditInsuranceVal(v=>({...v,month:e.target.value}))}>
                                     {MONTHS.map(m=><option key={m} value={m}>{m}</option>)}
                                   </select>
@@ -600,76 +591,75 @@ export default function Finance() {
                             )}
                             <button onClick={e=>{e.stopPropagation();toggleInvoice(c);}} title={c.has_invoice?'Tem fatura (clica para remover)':'Sem fatura (clica para ativar)'} style={{background:c.has_invoice?'#FFF3E0':'transparent',color:c.has_invoice?'#E65100':'var(--muted)',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4,border:c.has_invoice?'1px solid #E65100':'1px dashed var(--border)',cursor:'pointer'}}>FAT</button>
                           </div>
-                          <div style={{fontSize:10,color:'var(--muted)',fontFamily:'monospace',marginTop:2}}>{c.sessions} · Total: {fmt(getValue(c.id))}</div>
-                        </td>
-                        <td style={{padding:'10px 12px',textAlign:'right'}}>
-                          <span onClick={()=>isEditing?null:openEdit(c)} style={{cursor:'pointer',fontWeight:600,fontSize:13,borderBottom:'1px dashed var(--muted)'}} title="Clica para editar">{fmt(getHabValue(c.id))}</span>
-                        </td>
-                        <td style={{padding:'10px 12px',textAlign:'right',fontSize:12,color:'var(--muted)'}}>{fmt(getProfValue(c.id))}</td>
-                        <td style={{padding:'10px 12px',fontSize:11,color:'var(--muted)',fontStyle:'italic'}}>{getDate(c.id)}</td>
-                        <td style={{padding:'10px 12px',textAlign:'right'}}>
-                          <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:6,flexWrap:'wrap'}}>
-                            <button onClick={()=>toggle(c)} style={{fontSize:11,fontWeight:500,padding:'5px 11px',borderRadius:6,cursor:'pointer',background:p?'var(--red-bg)':'var(--green-bg)',border:p?'1px solid var(--red-b)':'1px solid var(--green-b)',color:p?'var(--red)':'var(--green)'}}>
-                              {p?'✕ Desfazer':'✓ Pago'}
-                            </button>
-                            <button onClick={()=>deactivateClient(c)} title="Desativar cliente" style={{fontSize:11,padding:'5px 8px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>Desativar</button>
-                          </div>
-                        </td>
-                      </tr>
-                      {/* Linha de edição inline */}
+                          <div style={{fontSize:10,color:'var(--muted)',fontFamily:'monospace',marginTop:4}}>{c.sessions} · Total: {fmt(getValue(c.id))}</div>
+                        </div>
+                        <div style={{textAlign:'right'}}>
+                          <div onClick={()=>isEditing?null:openEdit(c)} style={{cursor:'pointer',fontWeight:700,fontSize:19,borderBottom:'1px dashed var(--muted)',padding:'2px 0'}} title="Clica para editar">{fmt(getHabValue(c.id))}</div>
+                          <div style={{fontSize:10,color:'var(--muted)',marginTop:3}}>Prof.: {fmt(getProfValue(c.id))}</div>
+                        </div>
+                      </div>
+
+                      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',paddingTop:10,borderTop:'1px solid var(--border)'}}>
+                        <span style={{fontSize:11,color:'var(--muted)',fontStyle:'italic'}}>{getDate(c.id) || '— sem data —'}</span>
+                        <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                          <button onClick={()=>toggle(c)} style={{fontSize:12,fontWeight:600,padding:'8px 14px',borderRadius:6,cursor:'pointer',background:p?'var(--red-bg)':'var(--green-bg)',border:p?'1px solid var(--red-b)':'1px solid var(--green-b)',color:p?'var(--red)':'var(--green)'}}>
+                            {p?'✕ Desfazer':'✓ Pago'}
+                          </button>
+                          <button onClick={()=>deactivateClient(c)} title="Desativar cliente" style={{fontSize:12,padding:'8px 12px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>Desativar</button>
+                        </div>
+                      </div>
+
+                      {/* Edição inline do valor mensal */}
                       {isEditing&&(
-                        <tr key={`${c.id}-edit`} style={{background:'var(--accent-bg)',borderBottom:'1px solid var(--border)'}}>
-                          <td colSpan={5} style={{padding:'12px 14px'}}>
-                            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10,alignItems:'flex-end'}}>
-                              <div>
-                                <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>VALOR TOTAL</div>
-                                <input type="number" className="input" value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} style={{fontSize:13}}/>
-                              </div>
-                              <div>
-                                <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>VALOR PROFESSOR</div>
-                                <input type="number" className="input" value={editForm.professor_value} onChange={e=>setEditForm(f=>({...f,professor_value:e.target.value}))} style={{fontSize:13}}/>
-                              </div>
-                              <div>
-                                <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>PROFESSOR</div>
-                                <select className="input" value={editForm.monthly_professor_id} onChange={e=>setEditForm(f=>({...f,monthly_professor_id:e.target.value}))}>
-                                  <option value="">— nenhum —</option>
-                                  {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-                                </select>
-                              </div>
-                              <div>
-                                <div style={{fontSize:10,color:'var(--muted)',marginBottom:8,fontFamily:'monospace',letterSpacing:1}}>OPÇÕES</div>
-                                <div style={{display:'flex',flexDirection:'column',gap:6}}>
-                                  <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer'}}>
-                                    <input type="checkbox" checked={editForm.monthly_has_pack} onChange={e=>setEditForm(f=>({...f,monthly_has_pack:e.target.checked}))}/>
-                                    Pack este mês
-                                  </label>
-                                  <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer',color:'#E65100',fontWeight:600}}>
-                                    <input type="checkbox" checked={editForm.has_invoice||false} onChange={e=>setEditForm(f=>({...f,has_invoice:e.target.checked}))}/>
-                                    Tem Fatura (IVA)
-                                  </label>
-                                  <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer',color:'var(--accent)',fontWeight:600}}>
-                                    <input type="checkbox" checked={editForm.is_new_standard} onChange={e=>setEditForm(f=>({...f,is_new_standard:e.target.checked}))}/>
-                                    Novo valor standard
-                                  </label>
-                                </div>
-                              </div>
-                              <div style={{display:'flex',gap:6}}>
-                                <button onClick={()=>saveValue(c.id)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:6,padding:'8px 14px',fontSize:12,fontWeight:700,cursor:'pointer'}}>✓ Guardar</button>
-                                <button onClick={()=>{setEditVal(null);setEditForm({});}} style={{background:'var(--red-bg)',border:'1px solid var(--red-b)',color:'var(--red)',borderRadius:6,padding:'8px 14px',fontSize:12,cursor:'pointer'}}>✕</button>
+                        <div style={{marginTop:10,paddingTop:10,borderTop:'1px dashed var(--border2)'}}>
+                          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10,alignItems:'flex-end'}}>
+                            <div>
+                              <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>VALOR TOTAL</div>
+                              <input type="number" className="input" value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} style={{fontSize:13}}/>
+                            </div>
+                            <div>
+                              <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>VALOR PROFESSOR</div>
+                              <input type="number" className="input" value={editForm.professor_value} onChange={e=>setEditForm(f=>({...f,professor_value:e.target.value}))} style={{fontSize:13}}/>
+                            </div>
+                            <div>
+                              <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>PROFESSOR</div>
+                              <select className="input" value={editForm.monthly_professor_id} onChange={e=>setEditForm(f=>({...f,monthly_professor_id:e.target.value}))}>
+                                <option value="">— nenhum —</option>
+                                {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <div style={{fontSize:10,color:'var(--muted)',marginBottom:8,fontFamily:'monospace',letterSpacing:1}}>OPÇÕES</div>
+                              <div style={{display:'flex',flexDirection:'column',gap:6}}>
+                                <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer'}}>
+                                  <input type="checkbox" checked={editForm.monthly_has_pack} onChange={e=>setEditForm(f=>({...f,monthly_has_pack:e.target.checked}))}/>
+                                  Pack este mês
+                                </label>
+                                <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer',color:'#E65100',fontWeight:600}}>
+                                  <input type="checkbox" checked={editForm.has_invoice||false} onChange={e=>setEditForm(f=>({...f,has_invoice:e.target.checked}))}/>
+                                  Tem Fatura (IVA)
+                                </label>
+                                <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer',color:'var(--accent)',fontWeight:600}}>
+                                  <input type="checkbox" checked={editForm.is_new_standard} onChange={e=>setEditForm(f=>({...f,is_new_standard:e.target.checked}))}/>
+                                  Novo valor standard
+                                </label>
                               </div>
                             </div>
-                            <div style={{marginTop:8,fontSize:11,color:'var(--accent)'}}>
-                              Habitus recebe: <strong>{fmt(Number(editForm.value||0)-Number(editForm.professor_value||0))}</strong>
-                              {editForm.is_new_standard&&<span style={{marginLeft:12,background:'var(--accent)',color:'#fff',padding:'1px 7px',borderRadius:4,fontSize:10}}>Atualiza standard</span>}
+                            <div style={{display:'flex',gap:6}}>
+                              <button onClick={()=>saveValue(c.id)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:6,padding:'8px 14px',fontSize:12,fontWeight:700,cursor:'pointer'}}>✓ Guardar</button>
+                              <button onClick={()=>{setEditVal(null);setEditForm({});}} style={{background:'var(--red-bg)',border:'1px solid var(--red-b)',color:'var(--red)',borderRadius:6,padding:'8px 14px',fontSize:12,cursor:'pointer'}}>✕</button>
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                          <div style={{marginTop:8,fontSize:11,color:'var(--accent)'}}>
+                            Habitus recebe: <strong>{fmt(Number(editForm.value||0)-Number(editForm.professor_value||0))}</strong>
+                            {editForm.is_new_standard&&<span style={{marginLeft:12,background:'var(--accent)',color:'#fff',padding:'1px 7px',borderRadius:4,fontSize:10}}>Atualiza standard</span>}
+                          </div>
+                        </div>
                       )}
-                    </Fragment>);
-                  })
-                }
-              </tbody>
-            </table>
+                    </div>
+                  );
+                })
+            }
           </div>
 
           {inactive.length > 0 && (
@@ -681,23 +671,19 @@ export default function Finance() {
                 {showInactive ? '▾' : '▸'} INATIVOS ({inactive.length})
               </button>
               {showInactive && (
-                <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto',marginTop:8}}>
-                  <table style={{width:'100%',borderCollapse:'collapse',minWidth:420}}>
-                    <tbody>
-                      {inactive.map(c=>(
-                        <tr key={c.id} style={{borderBottom:'1px solid var(--border)',opacity:0.6}}>
-                          <td style={{padding:'10px 12px',fontSize:13,fontWeight:600,textDecoration:'line-through',color:'var(--muted)'}}>{c.name}</td>
-                          <td style={{padding:'10px 12px',fontSize:11,color:'var(--muted)'}}>{c.type} · {c.sessions}</td>
-                          <td style={{padding:'10px 12px',textAlign:'right'}}>
-                            <button
-                              onClick={()=>reactivateClient(c)}
-                              style={{fontSize:11,padding:'5px 11px',borderRadius:6,cursor:'pointer',background:'var(--accent-bg)',border:'1px solid var(--accent)',color:'var(--accent)',fontWeight:600}}
-                            >Reativar</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div style={{display:'flex',flexDirection:'column',gap:6,marginTop:8}}>
+                  {inactive.map(c=>(
+                    <div key={c.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,opacity:0.6}}>
+                      <div style={{minWidth:0}}>
+                        <div style={{fontSize:13,fontWeight:600,textDecoration:'line-through',color:'var(--muted)'}}>{c.name}</div>
+                        <div style={{fontSize:11,color:'var(--muted)',marginTop:2}}>{c.type} · {c.sessions}</div>
+                      </div>
+                      <button
+                        onClick={()=>reactivateClient(c)}
+                        style={{fontSize:12,padding:'7px 13px',borderRadius:6,cursor:'pointer',background:'var(--accent-bg)',border:'1px solid var(--accent)',color:'var(--accent)',fontWeight:600}}
+                      >Reativar</button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
