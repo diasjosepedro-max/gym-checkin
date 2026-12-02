@@ -359,11 +359,11 @@ export default function Admin({ members, teachers, classes, reload }) {
             ) : null}
             <div style={{display:'flex',gap:20,marginBottom:16,flexWrap:'wrap'}}>
               <label style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer',fontSize:13}}>
-                <input type="checkbox" checked={nmForm.has_pack} onChange={e=>setNmForm(f=>({...f,has_pack:e.target.checked}))} style={{width:16,height:16}}/>
+                <input type="checkbox" checked={nmForm.has_pack} onChange={e=>setNmForm(f=>({...f,has_pack:e.target.checked}))} />
                 Tem Pack
               </label>
               <label style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer',fontSize:13}}>
-                <input type="checkbox" checked={nmForm.has_insurance} onChange={e=>setNmForm(f=>({...f,has_insurance:e.target.checked}))} style={{width:16,height:16}}/>
+                <input type="checkbox" checked={nmForm.has_insurance} onChange={e=>setNmForm(f=>({...f,has_insurance:e.target.checked}))} />
                 Tem Seguro
               </label>
             </div>

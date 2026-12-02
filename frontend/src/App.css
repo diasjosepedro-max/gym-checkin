@@ -4,6 +4,7 @@
 button{-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
 input,select{font-size:16px!important}
+input[type="checkbox"]{width:19px;height:19px;flex-shrink:0}
 
 :root{
   --bg:#F5F1E8;
@@ -118,15 +119,15 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
 .modal{
   background:var(--card);
   border-radius:24px 24px 0 0;
-  padding:24px;
+  padding:clamp(14px,4.5vw,24px);
   width:100%;max-width:480px;
-  max-height:88vh;overflow-y:auto;
+  max-height:92vh;overflow-y:auto;
   box-shadow:0 -12px 48px rgba(0,0,0,.18);
 }
 @media(min-width:600px){.modal-overlay{align-items:center}.modal{border-radius:20px}}
-.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 20px}
-.modal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
-.modal-title{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:22px;letter-spacing:.5px;color:var(--text)}
+.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto clamp(12px,3.5vw,20px)}
+.modal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:clamp(12px,3.5vw,18px);gap:8px}
+.modal-title{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(17px,4.5vw,22px);letter-spacing:.5px;color:var(--text)}
 .modal-close{
   background:var(--bg);border:1px solid var(--border);
   color:var(--muted);font-size:16px;

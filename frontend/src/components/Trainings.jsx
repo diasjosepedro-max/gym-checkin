@@ -44,7 +44,7 @@ export default function Trainings() {
       <div className="sec-title"><span>COMPENSAÇÕES</span></div>
 
       {/* Resumo */}
-      <div style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:8,padding:'10px 14px',marginBottom:16,display:'flex',gap:24,alignItems:'center'}}>
+      <div style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:8,padding:'10px 14px',marginBottom:16,display:'flex',gap:24,alignItems:'center',flexWrap:'wrap'}}>
         <div>
           <div style={{fontSize:22,fontWeight:500}}>{pendentes.length}</div>
           <div style={{fontSize:10,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1.5}}>Clientes a compensar</div>

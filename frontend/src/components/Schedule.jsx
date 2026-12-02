@@ -347,7 +347,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
             {/* Modo edição */}
             {editing && (
               <div>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:12 }}>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))', gap:8, marginBottom:10 }}>
                   <div>
                     <div className="modal-label">NOME</div>
                     <input className="input" value={editForm.name} onChange={e=>setEditForm(f=>({...f,name:e.target.value}))}/>
@@ -463,22 +463,22 @@ export default function Schedule({ members, teachers, classes, reload }) {
               <button className="modal-close" onClick={() => setNewSlot(null)}>×</button>
             </div>
 
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))', gap:10, marginBottom:12 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))', gap:8, marginBottom:10 }}>
               <div>
                 <div className="modal-label">NOME</div>
-                <input autoFocus className="input" placeholder="ex: PT - João" value={newForm.name} onChange={e=>setNewForm(f=>({...f,name:e.target.value}))}/>
+                <input autoFocus className="input" placeholder="ex: PT - João" value={newForm.name} onChange={e=>setNewForm(f=>({...f,name:e.target.value}))} style={{ padding:'8px 10px' }}/>
               </div>
               <div>
                 <div className="modal-label">HORA</div>
-                <input className="input" type="time" value={newForm.time} onChange={e=>setNewForm(f=>({...f,time:e.target.value}))}/>
+                <input className="input" type="time" value={newForm.time} onChange={e=>setNewForm(f=>({...f,time:e.target.value}))} style={{ padding:'8px 10px' }}/>
               </div>
               <div>
                 <div className="modal-label">DURAÇÃO (min)</div>
-                <input className="input" type="number" min="15" max="180" step="15" value={newForm.duration} onChange={e=>setNewForm(f=>({...f,duration:+e.target.value}))}/>
+                <input className="input" type="number" min="15" max="180" step="15" value={newForm.duration} onChange={e=>setNewForm(f=>({...f,duration:+e.target.value}))} style={{ padding:'8px 10px' }}/>
               </div>
               <div>
                 <div className="modal-label">PROFESSOR</div>
-                <select className="input" value={newForm.teacher_id} onChange={e=>setNewForm(f=>({...f,teacher_id:e.target.value}))}>
+                <select className="input" value={newForm.teacher_id} onChange={e=>setNewForm(f=>({...f,teacher_id:e.target.value}))} style={{ padding:'8px 10px' }}>
                   <option value="">— sem professor —</option>
                   {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
@@ -486,26 +486,26 @@ export default function Schedule({ members, teachers, classes, reload }) {
             </div>
 
             <div className="modal-label">COR</div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:7, marginBottom:14 }}>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:10 }}>
               {PALETTE.map(c=>(
-                <div key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:22, height:22, borderRadius:'50%', background:c, cursor:'pointer', border:newForm.color===c?'3px solid var(--text)':'3px solid transparent' }}/>
+                <div key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:18, height:18, borderRadius:'50%', background:c, cursor:'pointer', border:newForm.color===c?'3px solid var(--text)':'3px solid transparent' }}/>
               ))}
             </div>
 
             <div className="modal-label">TIPO DE SESSÃO</div>
-            <div style={{ display:'flex', gap:8, marginBottom:14 }}>
-              <button onClick={()=>setNewForm(f=>({...f,sporadic:true}))} style={{ flex:1, textAlign:'left', padding:'10px 12px', borderRadius:8, cursor:'pointer', background:newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
-                <div style={{ fontWeight:700, fontSize:12, color:newForm.sporadic?'var(--accent)':'var(--text)' }}>Esporádica</div>
-                <div style={{ fontSize:10, color:'var(--muted)', marginTop:2 }}>só esta semana</div>
+            <div style={{ display:'flex', gap:6, marginBottom:10, flexWrap:'wrap' }}>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:true}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:11, background:newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+                <span style={{ fontWeight:700, color:newForm.sporadic?'var(--accent)':'var(--text)' }}>Esporádica</span>
+                <span style={{ color:'var(--muted)' }}> · só esta semana</span>
               </button>
-              <button onClick={()=>setNewForm(f=>({...f,sporadic:false}))} style={{ flex:1, textAlign:'left', padding:'10px 12px', borderRadius:8, cursor:'pointer', background:!newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:!newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
-                <div style={{ fontWeight:700, fontSize:12, color:!newForm.sporadic?'var(--accent)':'var(--text)' }}>Permanente</div>
-                <div style={{ fontSize:10, color:'var(--muted)', marginTop:2 }}>repete todas as semanas</div>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:false}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:11, background:!newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:!newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+                <span style={{ fontWeight:700, color:!newForm.sporadic?'var(--accent)':'var(--text)' }}>Permanente</span>
+                <span style={{ color:'var(--muted)' }}> · repete sempre</span>
               </button>
             </div>
 
             <div className="modal-label">CLIENTES</div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:8, minHeight:24 }}>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:6, minHeight:22 }}>
               {newForm.members.length === 0
                 ? <span style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)' }}>Nenhum cliente selecionado</span>
                 : newForm.members.map(m => (
@@ -516,7 +516,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   ))
               }
             </div>
-            <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap', marginBottom:16 }}>
+            <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap', marginBottom:12 }}>
               <select value={newAddClientVal} onChange={e=>setNewAddClientVal(e.target.value)} className="input" style={{ flex:'1 1 150px', minWidth:0, fontSize:12, padding:'8px 10px' }}>
                 <option value="">— adicionar cliente —</option>
                 {financialClients.filter(fc=>!newForm.members.some(m=>m.id===fc.id)).map(fc=><option key={fc.id} value={fc.id}>{fc.name}</option>)}
