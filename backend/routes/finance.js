@@ -125,7 +125,9 @@ router.post('/values/copy-month', auth, async (req, res) => {
     const { month, year=new Date().getFullYear() } = req.body;
     const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
     const mIdx = MONTHS.indexOf(month);
-    const prevMonth = mIdx > 0 ? MONTHS[mIdx-1] : null;
+    // Em Janeiro, o "mês anterior" é Dezembro do ano anterior (não deixa de existir no virar do ano)
+    const prevMonth = mIdx >= 0 ? MONTHS[(mIdx+11)%12] : null;
+    const prevYear  = mIdx === 0 ? Number(year)-1 : Number(year);
 
     // Busca todos os clientes ativos
     const { rows: clients } = await db.query('SELECT * FROM financial_clients WHERE active=true');
@@ -147,7 +149,7 @@ router.post('/values/copy-month', auth, async (req, res) => {
       if (prevMonth) {
         const { rows: prev } = await db.query(
           'SELECT * FROM financial_values WHERE client_id=$1 AND month=$2 AND year=$3',
-          [c.id, prevMonth, year]
+          [c.id, prevMonth, prevYear]
         );
         if (prev.length > 0) {
           val = prev[0].value;
