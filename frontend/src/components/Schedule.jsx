@@ -458,7 +458,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
             <div className="modal-header">
               <div>
                 <div className="modal-title">NOVA SESSÃO</div>
-                <div style={{ fontFamily:'monospace', fontSize:12, color:'var(--muted)' }}>{DAYS[newSlot.day]}</div>
+                <div style={{ fontFamily:'monospace', fontSize:'clamp(10px,2.8vw,12px)', color:'var(--muted)' }}>{DAYS[newSlot.day]}</div>
               </div>
               <button className="modal-close" onClick={() => setNewSlot(null)}>×</button>
             </div>
@@ -494,11 +494,11 @@ export default function Schedule({ members, teachers, classes, reload }) {
 
             <div className="modal-label">TIPO DE SESSÃO</div>
             <div style={{ display:'flex', gap:6, marginBottom:10, flexWrap:'wrap' }}>
-              <button onClick={()=>setNewForm(f=>({...f,sporadic:true}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:11, background:newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:true}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'7px 9px', borderRadius:8, cursor:'pointer', fontSize:'clamp(9px,2.3vw,11px)', background:newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
                 <span style={{ fontWeight:700, color:newForm.sporadic?'var(--accent)':'var(--text)' }}>Esporádica</span>
                 <span style={{ color:'var(--muted)' }}> · só esta semana</span>
               </button>
-              <button onClick={()=>setNewForm(f=>({...f,sporadic:false}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:11, background:!newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:!newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:false}))} style={{ flex:'1 1 140px', textAlign:'left', padding:'7px 9px', borderRadius:8, cursor:'pointer', fontSize:'clamp(9px,2.3vw,11px)', background:!newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:!newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
                 <span style={{ fontWeight:700, color:!newForm.sporadic?'var(--accent)':'var(--text)' }}>Permanente</span>
                 <span style={{ color:'var(--muted)' }}> · repete sempre</span>
               </button>
@@ -507,21 +507,21 @@ export default function Schedule({ members, teachers, classes, reload }) {
             <div className="modal-label">CLIENTES</div>
             <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:6, minHeight:22 }}>
               {newForm.members.length === 0
-                ? <span style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)' }}>Nenhum cliente selecionado</span>
+                ? <span style={{ fontFamily:'monospace', fontSize:'clamp(10px,2.5vw,11px)', color:'var(--muted)' }}>Nenhum cliente selecionado</span>
                 : newForm.members.map(m => (
-                    <span key={m.id} style={{ display:'inline-flex', alignItems:'center', gap:4, background:`${newForm.color}22`, color:newForm.color, border:`1px solid ${newForm.color}55`, borderRadius:20, padding:'3px 10px', fontSize:11 }}>
+                    <span key={m.id} style={{ display:'inline-flex', alignItems:'center', gap:4, background:`${newForm.color}22`, color:newForm.color, border:`1px solid ${newForm.color}55`, borderRadius:20, padding:'3px 10px', fontSize:'clamp(10px,2.5vw,11px)' }}>
                       ✓ {m.name}
-                      <button onClick={()=>setNewForm(f=>({...f,members:f.members.filter(x=>x.id!==m.id)}))} style={{ background:'none', border:'none', color:newForm.color, cursor:'pointer', fontSize:13, lineHeight:1, padding:'0 2px' }}>✕</button>
+                      <button onClick={()=>setNewForm(f=>({...f,members:f.members.filter(x=>x.id!==m.id)}))} style={{ background:'none', border:'none', color:newForm.color, cursor:'pointer', fontSize:12, lineHeight:1, padding:'0 2px' }}>✕</button>
                     </span>
                   ))
               }
             </div>
             <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap', marginBottom:12 }}>
-              <select value={newAddClientVal} onChange={e=>setNewAddClientVal(e.target.value)} className="input" style={{ flex:'1 1 150px', minWidth:0, fontSize:12, padding:'8px 10px' }}>
+              <select value={newAddClientVal} onChange={e=>setNewAddClientVal(e.target.value)} className="input" style={{ flex:'1 1 150px', minWidth:0, padding:'8px 10px' }}>
                 <option value="">— adicionar cliente —</option>
                 {financialClients.filter(fc=>!newForm.members.some(m=>m.id===fc.id)).map(fc=><option key={fc.id} value={fc.id}>{fc.name}</option>)}
               </select>
-              <button onClick={addNewSlotMember} disabled={!newAddClientVal} style={{ background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', borderRadius:8, padding:'8px 16px', fontSize:14, fontWeight:700, cursor:'pointer' }}>+</button>
+              <button onClick={addNewSlotMember} disabled={!newAddClientVal} style={{ background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', borderRadius:8, padding:'7px 14px', fontSize:13, fontWeight:700, cursor:'pointer' }}>+</button>
             </div>
 
             <div style={{ display:'flex', gap:8 }}>

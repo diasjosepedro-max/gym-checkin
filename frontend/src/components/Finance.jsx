@@ -566,7 +566,7 @@ export default function Finance() {
                               </div>
                             ) : (
                               <span style={{display:'flex',alignItems:'center',gap:4}}>
-                                <span style={{fontWeight:700,fontSize:15}}>{c.name}</span>
+                                <span style={{fontWeight:700,fontSize:'clamp(13px,3.5vw,15px)'}}>{c.name}</span>
                                 <button onClick={()=>{setEditingName(c.id);setEditNameVal(c.name);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--muted)',fontSize:13,padding:'2px 4px',lineHeight:1}} title="Editar nome">✎</button>
                               </span>
                             )}
@@ -602,7 +602,7 @@ export default function Finance() {
                           )}
                         </div>
                         <div style={{textAlign:'right'}}>
-                          <div onClick={()=>isEditing?null:openEdit(c)} style={{cursor:'pointer',fontWeight:700,fontSize:19,borderBottom:'1px dashed var(--muted)',padding:'2px 0'}} title="Clica para editar">{fmt(getHabValue(c.id))}</div>
+                          <div onClick={()=>isEditing?null:openEdit(c)} style={{cursor:'pointer',fontWeight:700,fontSize:'clamp(15px,4.5vw,19px)',borderBottom:'1px dashed var(--muted)',padding:'2px 0'}} title="Clica para editar">{fmt(getHabValue(c.id))}</div>
                           <div style={{fontSize:10,color:'var(--muted)',marginTop:3}}>Prof.: {fmt(getProfValue(c.id))}</div>
                         </div>
                       </div>
