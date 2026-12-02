@@ -859,7 +859,7 @@ export default function Finance() {
                 {unpaidAlerts.length===0 ? (
                   <div style={{fontSize:12,color:'var(--muted)',fontStyle:'italic'}}>Sem pagamentos em falta.</div>
                 ) : (
-                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))',gap:12}}>
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:12}}>
                     {unpaidAlerts.map(c=>{
                       const tag=getTag(c.type);
                       return (
@@ -886,7 +886,7 @@ export default function Finance() {
                 {insuranceAlerts.length===0 ? (
                   <div style={{fontSize:12,color:'var(--muted)',fontStyle:'italic'}}>Sem seguros a renovar.</div>
                 ) : (
-                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))',gap:12}}>
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:12}}>
                     {insuranceAlerts.map(c=>{
                       const tag=getTag(c.type);
                       const status=insuranceStatus(c);

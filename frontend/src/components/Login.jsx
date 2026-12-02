@@ -22,7 +22,7 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)' }}>
+    <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)', padding:'20px 16px' }}>
       <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:20, padding:'36px 32px', width:'100%', maxWidth:380, boxShadow:'0 8px 40px rgba(140,100,30,.14)' }}>
 
         {/* Logo */}
