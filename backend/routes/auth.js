@@ -62,6 +62,22 @@ router.get('/users', require('../middleware/auth'), async (req, res) => {
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
+// PUT /api/auth/password — o próprio utilizador muda a sua password
+router.put('/password', auth, async (req, res) => {
+  try {
+    const { current_password, new_password } = req.body;
+    if (!current_password || !new_password) return res.status(400).json({ error: 'Password atual e nova são obrigatórias' });
+    if (new_password.length < MIN_PASSWORD_LENGTH) return res.status(400).json({ error: `A nova password tem de ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres` });
+    const { rows } = await db.query('SELECT password FROM users WHERE id=$1', [req.user.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Utilizador não encontrado' });
+    const valid = await bcrypt.compare(current_password, rows[0].password);
+    if (!valid) return res.status(401).json({ error: 'Password atual incorreta' });
+    const hash = await bcrypt.hash(new_password, 10);
+    await db.query('UPDATE users SET password=$1 WHERE id=$2', [hash, req.user.id]);
+    res.json({ success: true });
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
+});
+
 // DELETE /api/auth/users/:id
 router.delete('/users/:id', require('../middleware/auth'), async (req, res) => {
   try {

@@ -43,6 +43,12 @@ export default function Admin({ members, teachers, classes, reload }) {
   const [nuName, setNuName]   = useState('');
   const [nuMsg, setNuMsg]     = useState('');
 
+  // Mudar a minha password
+  const [cpCurrent, setCpCurrent] = useState('');
+  const [cpNew, setCpNew]         = useState('');
+  const [cpConfirm, setCpConfirm] = useState('');
+  const [cpMsg, setCpMsg]         = useState('');
+
   // Controlo de ações em curso (previne duplo clique)
   const [busy, setBusy] = useState(new Set());
   const isBusy = k => busy.has(k);
@@ -163,6 +169,18 @@ export default function Admin({ members, teachers, classes, reload }) {
         loadUsers();
       } catch(e) { setNuMsg('✗ '+(e.response?.data?.error||'Erro')); }
       setTimeout(()=>setNuMsg(''),3000);
+    });
+  }
+
+  async function changePassword() {
+    if (!cpCurrent || !cpNew) return;
+    if (cpNew !== cpConfirm) { setCpMsg('✗ As passwords novas não coincidem'); setTimeout(()=>setCpMsg(''),3000); return; }
+    await run('change-password', async () => {
+      try {
+        await api.put('/auth/password', { current_password: cpCurrent, new_password: cpNew });
+        setCpMsg('✓ Password alterada!'); setCpCurrent(''); setCpNew(''); setCpConfirm('');
+      } catch(e) { setCpMsg('✗ '+(e.response?.data?.error||'Erro')); }
+      setTimeout(()=>setCpMsg(''),3000);
     });
   }
 
@@ -428,6 +446,15 @@ export default function Admin({ members, teachers, classes, reload }) {
       {/* ── UTILIZADORES ────────────────────────────── */}
       {tab==='users' && (
         <div>
+          <div className="card">
+            <div className="card-title">MUDAR A MINHA PASSWORD</div>
+            <div style={{marginBottom:12}}><div className="input-label">PASSWORD ATUAL</div><input className="input" type="password" placeholder="••••••••" value={cpCurrent} onChange={e=>setCpCurrent(e.target.value)}/></div>
+            <div style={{marginBottom:12}}><div className="input-label">NOVA PASSWORD</div><input className="input" type="password" placeholder="mínimo 8 caracteres" value={cpNew} onChange={e=>setCpNew(e.target.value)}/></div>
+            <div style={{marginBottom:16}}><div className="input-label">CONFIRMAR NOVA PASSWORD</div><input className="input" type="password" placeholder="••••••••" value={cpConfirm} onChange={e=>setCpConfirm(e.target.value)} onKeyDown={e=>e.key==='Enter'&&changePassword()}/></div>
+            {cpMsg&&<div style={{padding:'10px 14px',borderRadius:8,fontFamily:'monospace',fontSize:11,marginBottom:14,background:cpMsg.startsWith('✓')?'var(--green-bg)':'var(--red-bg)',color:cpMsg.startsWith('✓')?'var(--green)':'var(--red)',border:`1px solid ${cpMsg.startsWith('✓')?'var(--green-b)':'var(--red-b)'}`}}>{cpMsg}</div>}
+            <button disabled={isBusy('change-password')||!cpCurrent||!cpNew} className="green-btn" onClick={changePassword}>{isBusy('change-password')?'…':'MUDAR PASSWORD'}</button>
+          </div>
+
           <div className="card">
             <div className="card-title">CRIAR UTILIZADOR</div>
             <div style={{marginBottom:12}}><div className="input-label">NOME</div><input className="input" placeholder="Nome" value={nuName} onChange={e=>setNuName(e.target.value)}/></div>
