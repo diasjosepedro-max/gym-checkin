@@ -186,13 +186,13 @@ export default function Admin({ members, teachers, classes, reload }) {
               })
           }
         </div>
-        <div style={{display:'flex',gap:6,alignItems:'center'}}>
+        <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
           <select className="input" value={filter} onChange={e=>{setFilter(e.target.value);setAddVal('');}} style={{width:'auto',padding:'6px 10px',fontSize:11}}>
             <option value="all">Todos</option>
             <option value="pilates">Pilates</option>
             <option value="pack">Pack</option>
           </select>
-          <select className="input" value={addVal} onChange={e=>setAddVal(e.target.value)} style={{flex:1,padding:'6px 10px',fontSize:11}}>
+          <select className="input" value={addVal} onChange={e=>setAddVal(e.target.value)} style={{flex:'1 1 140px',minWidth:0,padding:'6px 10px',fontSize:11}}>
             <option value="">— selecionar cliente —</option>
             {filterClients(filter).filter(c=>!selected.includes(c.id)).map(c=>(
               <option key={c.id} value={c.id}>{c.name}</option>

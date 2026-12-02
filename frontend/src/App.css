@@ -24,7 +24,7 @@ input,select{font-size:16px!important}
   --shadow-lg:0 8px 32px rgba(140,100,30,.13);
 }
 
-body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
 
 .app{min-height:100vh}
 
@@ -90,7 +90,7 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
   letter-spacing:4px;color:var(--muted);
   text-transform:uppercase;
   margin-bottom:14px;
-  display:flex;justify-content:space-between;align-items:center;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;row-gap:4px;
   border-bottom:1px solid var(--border);
   padding-bottom:10px;
 }
@@ -327,4 +327,16 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
 @media(max-width:767px){
   .main{padding:14px 10px}
   #admin-view{max-width:100%}
+}
+
+/* ── TELEMÓVEL (ecrã estreito: cabeçalho passa a 2 linhas) ── */
+@media(max-width:480px){
+  .header{height:auto;padding:8px 10px}
+  .header-inner{flex-wrap:wrap;row-gap:6px}
+  .logo{gap:7px}
+  .logo-img{height:32px;width:32px}
+  .logo-name{font-size:14px;letter-spacing:1.5px}
+  .nav{width:100%;justify-content:space-between;gap:0}
+  .nav button{flex:1;padding:6px 2px;font-size:9px;letter-spacing:.5px}
+  .nav-logout{font-size:9px!important}
 }

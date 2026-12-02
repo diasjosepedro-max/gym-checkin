@@ -530,7 +530,7 @@ export default function Finance() {
             }
           </div>
 
-          <div style={{display:'flex',gap:8,marginBottom:14}}>
+          <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap'}}>
             {[['all','Todos'],['unpaid','Por pagar'],['paid','Pagos']].map(([v,l])=>(
               <button key={v} onClick={()=>setFilter(v)} style={{background:filter===v?'var(--accent-bg)':'var(--card)',border:filter===v?'1px solid var(--accent)':'1px solid var(--border)',color:filter===v?'var(--accent)':'var(--muted)',fontSize:12,padding:'5px 14px',borderRadius:20,cursor:'pointer',fontWeight:filter===v?600:400}}>{l}</button>
             ))}
