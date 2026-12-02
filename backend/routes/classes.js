@@ -18,6 +18,17 @@ db.query(`
   )
 `).catch(() => {});
 
+// Quando preenchida, a aula só existe nessa semana (sessão avulsa/esporádica)
+// em vez de se repetir todas as semanas.
+db.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS one_time_week DATE`).catch(() => {});
+
+function getWeekMonday(d = new Date()) {
+  const day = d.getDay() || 7;
+  const monday = new Date(d);
+  if (day !== 1) monday.setDate(monday.getDate() - (day - 1));
+  return monday.toISOString().slice(0, 10);
+}
+
 // GET overrides para uma semana
 router.get('/overrides', async (req, res) => {
   try {
@@ -32,15 +43,17 @@ router.get('/overrides', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// GET todas as aulas com membros
+// GET todas as aulas com membros (permanentes + sessões avulsas desta semana)
 router.get('/', async (req, res) => {
   try {
+    const week = req.query.week || getWeekMonday();
     const { rows: classes } = await db.query(`
       SELECT c.*, t.name AS teacher_name
       FROM classes c
       LEFT JOIN teachers t ON c.teacher_id = t.id
+      WHERE c.one_time_week IS NULL OR c.one_time_week = $1
       ORDER BY c.day, c.time
-    `);
+    `, [week]);
 
     // Busca membros permitidos para cada aula
     for (const cls of classes) {
@@ -59,11 +72,11 @@ router.get('/', async (req, res) => {
 // POST criar aula
 router.post('/', async (req, res) => {
   try {
-    const { name, day, time, duration, teacher_id, color, allowed_members } = req.body;
+    const { name, day, time, duration, teacher_id, color, allowed_members, one_time_week } = req.body;
     const { rows } = await db.query(
-      `INSERT INTO classes (name, day, time, duration, teacher_id, color)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [name, day, time, duration || 60, teacher_id || null, color || '#85a800']
+      `INSERT INTO classes (name, day, time, duration, teacher_id, color, one_time_week)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [name, day, time, duration || 60, teacher_id || null, color || '#85a800', one_time_week || null]
     );
     const cls = rows[0];
 

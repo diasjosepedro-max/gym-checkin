@@ -268,6 +268,7 @@ export default function Admin({ members, teachers, classes, reload }) {
                       <span className="cls-row-name">{cls.name.toUpperCase()}</span>
                       <span className="cls-row-time" style={{color:cls.color}}>{cls.time}</span>
                       <span className="cls-row-dur">{cls.duration}min</span>
+                      {cls.one_time_week && <span style={{fontSize:9,fontWeight:700,background:'var(--accent-bg)',color:'var(--accent)',padding:'1px 6px',borderRadius:4,letterSpacing:0.5}}>SÓ ESTA SEMANA</span>}
                     </div>
                     <button disabled={isBusy(`del-cls-${cls.id}`)} className="del-btn" onClick={()=>run(`del-cls-${cls.id}`,async()=>{await deleteClass(cls.id);await reload();})}>{isBusy(`del-cls-${cls.id}`)?'…':'REMOVER'}</button>
                   </div>

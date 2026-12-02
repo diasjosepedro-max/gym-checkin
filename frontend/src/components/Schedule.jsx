@@ -46,6 +46,11 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const scrollRef = useRef(null);
   const [boxH, setBoxH] = useState(null);
   const [rowPx, setRowPx] = useState(44);
+  // Criar nova sessão a partir de um clique numa célula vazia do calendário
+  const [newSlot, setNewSlot] = useState(null); // { day }
+  const [newForm, setNewForm] = useState({ name:'', time:'08:00', duration:60, teacher_id:'', color:PALETTE[0], sporadic:true, members:[] });
+  const [newAddClientVal, setNewAddClientVal] = useState('');
+  const scale = rowPx / 60; // px por minuto, derivado da altura de linha medida
   const isBusy = k => busy.has(k);
   const run = async (key, fn) => {
     if (busy.has(key)) return;
@@ -211,7 +216,43 @@ export default function Schedule({ members, teachers, classes, reload }) {
     });
   }
 
-  const scale = rowPx / 60; // px por minuto, derivado da altura de linha medida
+  // Clicar numa célula vazia do calendário abre o popup de nova sessão
+  function handleSlotClick(e, dayIdx) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    let mins = S*60 + (e.clientY - rect.top) / scale;
+    mins = Math.max(S*60, Math.min(E*60-15, Math.round(mins/15)*15));
+    const time = `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    setNewForm({ name:'', time, duration:60, teacher_id:'', color:PALETTE[0], sporadic:true, members:[] });
+    setNewAddClientVal('');
+    setNewSlot({ day: dayIdx });
+  }
+
+  function addNewSlotMember() {
+    if (!newAddClientVal) return;
+    const fc = financialClients.find(c => c.id === newAddClientVal);
+    if (!fc) return;
+    setNewForm(f => f.members.some(m=>m.id===fc.id) ? f : { ...f, members: [...f.members, { id: fc.id, name: fc.name }] });
+    setNewAddClientVal('');
+  }
+
+  async function createNewSlot() {
+    if (!newForm.name.trim() || !newSlot) return;
+    try {
+      const payload = {
+        name: newForm.name.trim(), day: newSlot.day, time: newForm.time, duration: newForm.duration,
+        teacher_id: newForm.teacher_id || null, color: newForm.color,
+      };
+      if (newForm.sporadic) payload.one_time_week = getWeekMonday();
+      const { data: cls } = await api.post('/classes', payload);
+      if (newForm.members.length) {
+        await api.post(`/classes/${cls.id}/set-financial-members`, { financial_client_ids: newForm.members.map(m=>m.id) });
+      }
+      setNewSlot(null);
+      await reload();
+    } catch(e) {
+      alert('Erro ao criar: ' + (e.response?.data?.error || e.message));
+    }
+  }
 
   return (
     <div>
@@ -248,7 +289,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
             const dayCls = effectiveClasses.filter(c => c.day === dayIdx);
 
             return (
-              <div key={dayIdx} style={{ gridColumn:dayIdx+2, gridRow:`2/${E-S+2}`, position:'relative', borderRight:'1px solid var(--border)', backgroundImage:`repeating-linear-gradient(to bottom,transparent 0,transparent ${rowPx-1}px,var(--border) ${rowPx-1}px,var(--border) ${rowPx}px)`, backgroundColor: isT ? 'rgba(133,168,0,0.03)' : undefined }}>
+              <div key={dayIdx} onClick={e=>handleSlotClick(e, dayIdx)} style={{ gridColumn:dayIdx+2, gridRow:`2/${E-S+2}`, position:'relative', cursor:'pointer', borderRight:'1px solid var(--border)', backgroundImage:`repeating-linear-gradient(to bottom,transparent 0,transparent ${rowPx-1}px,var(--border) ${rowPx-1}px,var(--border) ${rowPx}px)`, backgroundColor: isT ? 'rgba(133,168,0,0.03)' : undefined }}>
 
                 {isT && nowM > S*60 && nowM < E*60 && (
                   <>
@@ -266,10 +307,11 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   const hasOverride = overrides.some(o => o.class_id === cls.id);
 
                   return (
-                    <div key={cls.id} onClick={() => openModal(cls)} style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'pointer', overflow:'hidden', padding: compact ? '2px 4px' : '5px 7px', touchAction:'manipulation' }}>
+                    <div key={cls.id} onClick={e=>{e.stopPropagation();openModal(cls);}} style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'pointer', overflow:'hidden', padding: compact ? '2px 4px' : '5px 7px', touchAction:'manipulation' }}>
                       <div style={{ fontWeight:700, fontSize:compact?10:12, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {cls.name.toUpperCase()}
                         {hasOverride && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>~</span>}
+                        {cls.one_time_week && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>📅</span>}
                       </div>
                       <div style={{ fontFamily:'monospace', fontSize:compact?8:9, color, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{cls.time}</div>
                       {h >= 54 && total > 0 && <div style={{ fontFamily:'monospace', fontSize:8, color:'var(--muted)', marginTop:3 }}>{total} cliente{total !== 1 ? 's' : ''}</div>}
@@ -292,6 +334,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
                 <div className="modal-title">{editing ? 'EDITAR AULA' : modal.name.toUpperCase()}</div>
                 {!editing && <div style={{ fontFamily:'monospace', fontSize:12, color: modal.color }}>{DAYS[modal.day]} · {modal.time} · {modal.duration}min</div>}
                 {!editing && modal.teacher_name && <div style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)', marginTop:4 }}>👤 {modal.teacher_name}</div>}
+                {!editing && modal.one_time_week && <div style={{ fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}>📅 Sessão avulsa — só esta semana</div>}
               </div>
               <div style={{ display:'flex', gap:8, alignItems:'center' }}>
                 {!editing && (
@@ -403,6 +446,88 @@ export default function Schedule({ members, teachers, classes, reload }) {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Nova sessão (clique numa célula vazia) */}
+      {newSlot && (
+        <div className="modal-overlay" onClick={() => setNewSlot(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-handle"/>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">NOVA SESSÃO</div>
+                <div style={{ fontFamily:'monospace', fontSize:12, color:'var(--muted)' }}>{DAYS[newSlot.day]}</div>
+              </div>
+              <button className="modal-close" onClick={() => setNewSlot(null)}>×</button>
+            </div>
+
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))', gap:10, marginBottom:12 }}>
+              <div>
+                <div className="modal-label">NOME</div>
+                <input autoFocus className="input" placeholder="ex: PT - João" value={newForm.name} onChange={e=>setNewForm(f=>({...f,name:e.target.value}))}/>
+              </div>
+              <div>
+                <div className="modal-label">HORA</div>
+                <input className="input" type="time" value={newForm.time} onChange={e=>setNewForm(f=>({...f,time:e.target.value}))}/>
+              </div>
+              <div>
+                <div className="modal-label">DURAÇÃO (min)</div>
+                <input className="input" type="number" min="15" max="180" step="15" value={newForm.duration} onChange={e=>setNewForm(f=>({...f,duration:+e.target.value}))}/>
+              </div>
+              <div>
+                <div className="modal-label">PROFESSOR</div>
+                <select className="input" value={newForm.teacher_id} onChange={e=>setNewForm(f=>({...f,teacher_id:e.target.value}))}>
+                  <option value="">— sem professor —</option>
+                  {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="modal-label">COR</div>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:7, marginBottom:14 }}>
+              {PALETTE.map(c=>(
+                <div key={c} onClick={()=>setNewForm(f=>({...f,color:c}))} style={{ width:22, height:22, borderRadius:'50%', background:c, cursor:'pointer', border:newForm.color===c?'3px solid var(--text)':'3px solid transparent' }}/>
+              ))}
+            </div>
+
+            <div className="modal-label">TIPO DE SESSÃO</div>
+            <div style={{ display:'flex', gap:8, marginBottom:14 }}>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:true}))} style={{ flex:1, textAlign:'left', padding:'10px 12px', borderRadius:8, cursor:'pointer', background:newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+                <div style={{ fontWeight:700, fontSize:12, color:newForm.sporadic?'var(--accent)':'var(--text)' }}>Esporádica</div>
+                <div style={{ fontSize:10, color:'var(--muted)', marginTop:2 }}>só esta semana</div>
+              </button>
+              <button onClick={()=>setNewForm(f=>({...f,sporadic:false}))} style={{ flex:1, textAlign:'left', padding:'10px 12px', borderRadius:8, cursor:'pointer', background:!newForm.sporadic?'var(--accent-bg)':'var(--card2)', border:!newForm.sporadic?'1px solid var(--accent)':'1px solid var(--border)' }}>
+                <div style={{ fontWeight:700, fontSize:12, color:!newForm.sporadic?'var(--accent)':'var(--text)' }}>Permanente</div>
+                <div style={{ fontSize:10, color:'var(--muted)', marginTop:2 }}>repete todas as semanas</div>
+              </button>
+            </div>
+
+            <div className="modal-label">CLIENTES</div>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:8, minHeight:24 }}>
+              {newForm.members.length === 0
+                ? <span style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)' }}>Nenhum cliente selecionado</span>
+                : newForm.members.map(m => (
+                    <span key={m.id} style={{ display:'inline-flex', alignItems:'center', gap:4, background:`${newForm.color}22`, color:newForm.color, border:`1px solid ${newForm.color}55`, borderRadius:20, padding:'3px 10px', fontSize:11 }}>
+                      ✓ {m.name}
+                      <button onClick={()=>setNewForm(f=>({...f,members:f.members.filter(x=>x.id!==m.id)}))} style={{ background:'none', border:'none', color:newForm.color, cursor:'pointer', fontSize:13, lineHeight:1, padding:'0 2px' }}>✕</button>
+                    </span>
+                  ))
+              }
+            </div>
+            <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap', marginBottom:16 }}>
+              <select value={newAddClientVal} onChange={e=>setNewAddClientVal(e.target.value)} className="input" style={{ flex:'1 1 150px', minWidth:0, fontSize:12, padding:'8px 10px' }}>
+                <option value="">— adicionar cliente —</option>
+                {financialClients.filter(fc=>!newForm.members.some(m=>m.id===fc.id)).map(fc=><option key={fc.id} value={fc.id}>{fc.name}</option>)}
+              </select>
+              <button onClick={addNewSlotMember} disabled={!newAddClientVal} style={{ background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', borderRadius:8, padding:'8px 16px', fontSize:14, fontWeight:700, cursor:'pointer' }}>+</button>
+            </div>
+
+            <div style={{ display:'flex', gap:8 }}>
+              <button disabled={isBusy('create-slot')||!newForm.name.trim()} className="green-btn" onClick={()=>run('create-slot',createNewSlot)}>{isBusy('create-slot')?'…':'CRIAR'}</button>
+              <button onClick={() => setNewSlot(null)} style={{ background:'none', border:'1px solid var(--border)', color:'var(--muted)', borderRadius:8, padding:'6px 14px', fontSize:11, cursor:'pointer' }}>Cancelar</button>
+            </div>
           </div>
         </div>
       )}
