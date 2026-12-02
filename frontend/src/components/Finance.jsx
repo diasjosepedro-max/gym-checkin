@@ -443,6 +443,7 @@ export default function Finance() {
           {[['clients','Clientes'],['expenses','Despesas'],['teachers','Professores'],['alerts','Avisos']].map(([v,l])=>(
             <button key={v} onClick={()=>setTab(v)} style={{flex:1,padding:'8px',textAlign:'center',fontSize:11,fontWeight:500,letterSpacing:1,textTransform:'uppercase',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:tab===v?'var(--card2)':'var(--card)',color:tab===v?'var(--text)':'var(--muted)',border:'none',borderRight:'1px solid var(--border)'}}>
               {l}
+              {v==='clients'&&<span style={{background:'var(--accent-bg)',color:'var(--accent)',borderRadius:10,fontSize:10,fontWeight:700,padding:'1px 6px',lineHeight:1.4}}>{active.length}</span>}
               {v==='alerts'&&totalAlerts>0&&<span style={{background:'var(--red)',color:'#fff',borderRadius:10,fontSize:10,fontWeight:700,padding:'1px 6px',lineHeight:1.4}}>{totalAlerts}</span>}
             </button>
           ))}
