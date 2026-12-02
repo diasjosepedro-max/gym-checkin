@@ -5,6 +5,8 @@ const auth   = require('../middleware/auth');
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS has_invoice BOOLEAN DEFAULT false`).catch(() => {});
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS deactivated_month VARCHAR(3)`).catch(() => {});
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS deactivated_year INTEGER`).catch(() => {});
+db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS insurance_month VARCHAR(3)`).catch(() => {});
+db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS insurance_year INTEGER`).catch(() => {});
 
 db.query(`
   CREATE TABLE IF NOT EXISTS teacher_month_totals (
@@ -33,11 +35,11 @@ router.get('/clients', auth, async (req, res) => {
 
 router.post('/clients', auth, async (req, res) => {
   try {
-    const { name, type, sessions, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor } = req.body;
+    const { name, type, sessions, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor, insurance_month, insurance_year } = req.body;
     const { rows } = await db.query(`
-      INSERT INTO financial_clients (name, type, sessions, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [name, type||'PT', sessions||'1x', has_pack||false, has_insurance||false, has_invoice||false, professor_id||null, standard_value||0, value_to_professor||0]
+      INSERT INTO financial_clients (name, type, sessions, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor, insurance_month, insurance_year)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [name, type||'PT', sessions||'1x', has_pack||false, has_insurance||false, has_invoice||false, professor_id||null, standard_value||0, value_to_professor||0, insurance_month||null, insurance_year||null]
     );
     res.json(rows[0]);
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -45,7 +47,7 @@ router.post('/clients', auth, async (req, res) => {
 
 router.put('/clients/:id', auth, async (req, res) => {
   try {
-    const { name, type, sessions, active, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor, deactivated_month, deactivated_year } = req.body;
+    const { name, type, sessions, active, has_pack, has_insurance, has_invoice, professor_id, standard_value, value_to_professor, deactivated_month, deactivated_year, insurance_month, insurance_year } = req.body;
 
     const { rows: old } = await db.query('SELECT name, deactivated_month, deactivated_year FROM financial_clients WHERE id=$1', [req.params.id]);
     const oldName = old[0]?.name;
@@ -59,9 +61,9 @@ router.put('/clients/:id', auth, async (req, res) => {
     const { rows } = await db.query(`
       UPDATE financial_clients SET name=$1,type=$2,sessions=$3,active=$4,has_pack=$5,
       has_insurance=$6,has_invoice=$7,professor_id=$8,standard_value=$9,value_to_professor=$10,
-      deactivated_month=$11,deactivated_year=$12
-      WHERE id=$13 RETURNING *`,
-      [name, type, sessions, active, has_pack, has_insurance, has_invoice||false, professor_id||null, standard_value, value_to_professor, dMonth, dYear, req.params.id]
+      deactivated_month=$11,deactivated_year=$12,insurance_month=$13,insurance_year=$14
+      WHERE id=$15 RETURNING *`,
+      [name, type, sessions, active, has_pack, has_insurance, has_invoice||false, professor_id||null, standard_value, value_to_professor, dMonth, dYear, insurance_month||null, insurance_year||null, req.params.id]
     );
 
     if (oldName && name && oldName !== name) {

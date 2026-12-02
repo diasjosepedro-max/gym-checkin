@@ -64,7 +64,7 @@ export default function Trainings() {
               const tag   = getTag(c.type);
               return (
                 <div key={c.id} style={{
-                  display:'flex', alignItems:'center', justifyContent:'space-between',
+                  display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8,
                   padding:'10px 14px',
                   borderBottom: i < clients.length-1 ? '1px solid var(--border)' : 'none',
                   background: count > 0 ? 'var(--accent-bg)' : undefined,

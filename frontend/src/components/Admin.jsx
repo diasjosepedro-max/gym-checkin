@@ -316,7 +316,7 @@ export default function Admin({ members, teachers, classes, reload }) {
               <label style={lbl}>NOME</label>
               <input style={inp} placeholder="Nome completo" value={nmForm.name} onChange={e=>setNmForm(f=>({...f,name:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&addMember()}/>
             </div>
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:12}}>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10,marginBottom:12}}>
               <div>
                 <label style={lbl}>TIPO</label>
                 <select style={inp} value={nmForm.type} onChange={e=>setNmForm(f=>({...f,type:e.target.value}))}>
@@ -340,7 +340,7 @@ export default function Admin({ members, teachers, classes, reload }) {
                 </select>
               </div>
             </div>
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:12}}>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:10,marginBottom:12}}>
               <div>
                 <label style={lbl}>VALOR STANDARD (€/mês)</label>
                 <input style={inp} type="number" placeholder="0" value={nmForm.standard_value} onChange={e=>setNmForm(f=>({...f,standard_value:e.target.value}))}/>
@@ -356,7 +356,7 @@ export default function Admin({ members, teachers, classes, reload }) {
                 <strong style={{color:'var(--accent)'}}>{(Number(nmForm.standard_value||0) - Number(nmForm.value_to_professor||0)).toFixed(2)} €</strong>
               </div>
             ) : null}
-            <div style={{display:'flex',gap:20,marginBottom:16}}>
+            <div style={{display:'flex',gap:20,marginBottom:16,flexWrap:'wrap'}}>
               <label style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer',fontSize:13}}>
                 <input type="checkbox" checked={nmForm.has_pack} onChange={e=>setNmForm(f=>({...f,has_pack:e.target.checked}))} style={{width:16,height:16}}/>
                 Tem Pack
@@ -369,7 +369,7 @@ export default function Admin({ members, teachers, classes, reload }) {
             <button disabled={isBusy('add-member')} className="green-btn" onClick={addMember}>{isBusy('add-member')?'…':'ADICIONAR MEMBRO'}</button>
           </div>
           {members.map(m=>(
-            <div key={m.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8}}>
+            <div key={m.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8,flexWrap:'wrap',gap:8}}>
               <div style={{flex:1,minWidth:0}}>
                 {editingMemberId === m.id ? (
                   <div style={{display:'flex',gap:8,alignItems:'center'}}>
@@ -416,7 +416,7 @@ export default function Admin({ members, teachers, classes, reload }) {
             </div>
           </div>
           {teachers.map(t=>(
-            <div key={t.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8}}>
+            <div key={t.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8,flexWrap:'wrap',gap:8}}>
               <div style={{fontWeight:700,fontSize:17}}>{t.name}</div>
               <button disabled={isBusy(`del-t-${t.id}`)} className="del-btn" onClick={()=>run(`del-t-${t.id}`,async()=>{await deleteTeacher(t.id);await reload();})}>{isBusy(`del-t-${t.id}`)?'…':'REMOVER'}</button>
             </div>
@@ -437,7 +437,7 @@ export default function Admin({ members, teachers, classes, reload }) {
           </div>
           <div className="admin-day-title">UTILIZADORES COM ACESSO</div>
           {users.map(u=>(
-            <div key={u.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8}}>
+            <div key={u.id} className="card" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px',marginBottom:8,flexWrap:'wrap',gap:8}}>
               <div><div style={{fontWeight:700,fontSize:17}}>{u.name}</div><div style={{fontFamily:'monospace',fontSize:10,color:'var(--muted)',marginTop:2}}>{u.email}</div></div>
               <button disabled={isBusy(`del-u-${u.id}`)} className="del-btn" onClick={()=>run(`del-u-${u.id}`,async()=>{await api.delete(`/auth/users/${u.id}`);loadUsers();})}>{isBusy(`del-u-${u.id}`)?'…':'REMOVER'}</button>
             </div>

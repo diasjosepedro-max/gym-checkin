@@ -27,12 +27,14 @@ export default function Finance() {
   const [editSessVal, setEditSessVal] = useState({});
   const [editingName, setEditingName] = useState(null); // client id
   const [editNameVal, setEditNameVal] = useState('');
+  const [editingInsurance, setEditingInsurance] = useState(null); // client id
+  const [editInsuranceVal, setEditInsuranceVal] = useState({ month:'', year:'' });
 
   const [showInactive, setShowInactive] = useState(false);
 
   // Novo cliente
   const [showNewClient, setShowNewClient] = useState(false);
-  const [newClient, setNewClient] = useState({ name:'', type:'PT', sessions:'1x', standard_value:'', value_to_professor:'', professor_id:'', has_pack:false, has_insurance:false, has_invoice:false });
+  const [newClient, setNewClient] = useState({ name:'', type:'PT', sessions:'1x', standard_value:'', value_to_professor:'', professor_id:'', has_pack:false, has_insurance:false, has_invoice:false, insurance_month:MONTHS[new Date().getMonth()], insurance_year:new Date().getFullYear() });
 
   // Despesas
   const [newCost, setNewCost] = useState({ label:'', value:'', type:'regular', expense_date:'' });
@@ -90,9 +92,39 @@ export default function Finance() {
     has_pack: c.has_pack, has_insurance: c.has_insurance, has_invoice: c.has_invoice,
     professor_id: c.professor_id || null, standard_value: c.standard_value,
     value_to_professor: c.value_to_professor,
+    insurance_month: c.insurance_month || null, insurance_year: c.insurance_year || null,
     ...overrides,
   });
   const updateClient = (c, overrides) => api.put(`/finance/clients/${c.id}`, clientPayload(c, overrides));
+
+  // Estado do seguro: 'none' (sem seguro/sem data), 'ok', 'soon' (falta ~1 mês p/ completar o ano), 'expired' (já passou o ano)
+  function insuranceStatus(c) {
+    if (!c.has_insurance || !c.insurance_month || !c.insurance_year) return 'none';
+    const mIdx = MONTHS.indexOf(c.insurance_month);
+    if (mIdx < 0) return 'none';
+    const paidAbs = Number(c.insurance_year)*12 + mIdx;
+    const now = new Date();
+    const diff = (now.getFullYear()*12 + now.getMonth()) - paidAbs;
+    if (diff >= 12) return 'expired';
+    if (diff === 11) return 'soon';
+    return 'ok';
+  }
+  const INSURANCE_STYLE = {
+    none:    { bg:'transparent', c:'var(--muted)', border:'1px dashed var(--border)' },
+    ok:      { bg:'#E6F1FB', c:'#185FA5', border:'1px solid transparent' },
+    soon:    { bg:'#FFF3E0', c:'#E65100', border:'1px solid #E65100' },
+    expired: { bg:'var(--red-bg)', c:'var(--red)', border:'1px solid var(--red-b)' },
+  };
+
+  function openInsuranceEdit(c) {
+    setEditingInsurance(c.id);
+    setEditInsuranceVal({ month: c.insurance_month || MONTHS[new Date().getMonth()], year: c.insurance_year || new Date().getFullYear() });
+  }
+  async function saveInsurance(c) {
+    await updateClient(c, { insurance_month: editInsuranceVal.month, insurance_year: Number(editInsuranceVal.year) });
+    setEditingInsurance(null);
+    await loadAll();
+  }
 
   // Toggle pagamento (optimistic)
   async function toggle(client) {
@@ -189,6 +221,8 @@ export default function Finance() {
         professor_id: newClient.professor_id || null,
         has_pack: newClient.has_pack,
         has_insurance: newClient.has_insurance,
+        insurance_month: newClient.has_insurance ? newClient.insurance_month : null,
+        insurance_year: newClient.has_insurance ? newClient.insurance_year : null,
       });
       await api.post('/finance/values', {
         client_id: client.id,
@@ -199,7 +233,7 @@ export default function Finance() {
         monthly_has_pack: newClient.has_pack,
         is_new_standard: false,
       });
-      setNewClient({ name:'', type:'PT', sessions:'1x', standard_value:'', value_to_professor:'', professor_id:'', has_pack:false, has_insurance:false, has_invoice:false });
+      setNewClient({ name:'', type:'PT', sessions:'1x', standard_value:'', value_to_professor:'', professor_id:'', has_pack:false, has_insurance:false, has_invoice:false, insurance_month:MONTHS[new Date().getMonth()], insurance_year:new Date().getFullYear() });
       setShowNewClient(false);
       await loadAll();
     } catch(e) {
@@ -239,6 +273,7 @@ export default function Finance() {
     const wb = XLSX.utils.book_new();
     const rows = clients.filter(c=>c.active&&getValue(c.id)>0).map(c=>({
       Cliente:c.name, Tipo:c.type, Pack:c.has_pack?'Sim':'Não', Seguro:c.has_insurance?'Sim':'Não',
+      'Seguro Pago Em':c.has_insurance&&c.insurance_month?`${c.insurance_month} ${c.insurance_year}`:'',
       'Valor Total':getValue(c.id), 'Valor Habitus':getHabValue(c.id), 'Valor Professor':getProfValue(c.id),
       Pago:isPaid(c.id)?'Sim':'Não', Data:getDate(c.id),
     }));
@@ -271,6 +306,11 @@ export default function Finance() {
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
   if (filter==='unpaid') tableClients = tableClients.filter(c=>!isPaid(c.id));
 
+  // Avisos: pagamentos em falta e seguros a renovar/vencidos
+  const unpaidAlerts    = withVal.filter(c=>!isPaid(c.id));
+  const insuranceAlerts = active.filter(c=>['soon','expired'].includes(insuranceStatus(c)));
+  const totalAlerts     = unpaidAlerts.length + insuranceAlerts.length;
+
   const s = {
     card:  {background:'var(--card2)',borderRadius:8,padding:'12px 14px',border:'1px solid var(--border)'},
     panel: {background:'var(--card)',border:'1px solid var(--border)',borderRadius:10,overflow:'hidden'},
@@ -296,8 +336,8 @@ export default function Finance() {
 
       {/* ── ANUAL ─────────────────────────────────────── */}
       {view==='annual' && (
-        <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'hidden'}}>
-          <table style={{width:'100%',borderCollapse:'collapse'}}>
+        <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto'}}>
+          <table style={{width:'100%',borderCollapse:'collapse',minWidth:480}}>
             <thead><tr style={{background:'var(--card2)'}}>
               {['Mês','Previsto','Recebido','Custos','Lucro'].map((h,i)=>(
                 <th key={h} style={{textAlign:i===0?'left':'right',fontSize:10,fontWeight:500,letterSpacing:2,textTransform:'uppercase',color:'var(--muted)',padding:'9px 12px',borderBottom:'1px solid var(--border)'}}>{h}</th>
@@ -332,7 +372,7 @@ export default function Finance() {
       {view==='month' && (<>
 
         {/* Cards */}
-        <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10,marginBottom:12}}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,marginBottom:12}}>
           {[['Previsto',fmt(total),'var(--text)'],['Recebido',fmt(received),'var(--green)'],['Por receber',fmt(total-received),'var(--red)'],['% Cobrado',perc+'%','var(--muted)']].map(([l,v,c])=>(
             <div key={l} style={s.card}><div style={{fontSize:22,fontWeight:500,color:c}}>{v}</div><div style={{fontSize:10,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1.5,marginTop:2}}>{l}</div></div>
           ))}
@@ -344,7 +384,7 @@ export default function Finance() {
         </div>
 
         {/* Painéis */}
-        <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,marginBottom:20}}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:10,marginBottom:20}}>
           <div style={s.panel}>
             <div style={s.pHdr}>Despesas</div>
             <div style={s.crow}><span style={{color:'var(--muted)'}}>Regulares</span><span>{fmt(regularCosts.reduce((s,c)=>s+Number(c.value),0))}</span></div>
@@ -396,8 +436,11 @@ export default function Finance() {
 
         {/* Tabs */}
         <div style={{display:'flex',border:'1px solid var(--border)',borderRadius:8,overflow:'hidden',marginBottom:16}}>
-          {[['clients','Clientes'],['expenses','Despesas'],['teachers','Professores']].map(([v,l])=>(
-            <button key={v} onClick={()=>setTab(v)} style={{flex:1,padding:'8px',textAlign:'center',fontSize:11,fontWeight:500,letterSpacing:1,textTransform:'uppercase',cursor:'pointer',background:tab===v?'var(--card2)':'var(--card)',color:tab===v?'var(--text)':'var(--muted)',border:'none',borderRight:'1px solid var(--border)'}}>{l}</button>
+          {[['clients','Clientes'],['expenses','Despesas'],['teachers','Professores'],['alerts','Avisos']].map(([v,l])=>(
+            <button key={v} onClick={()=>setTab(v)} style={{flex:1,padding:'8px',textAlign:'center',fontSize:11,fontWeight:500,letterSpacing:1,textTransform:'uppercase',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:tab===v?'var(--card2)':'var(--card)',color:tab===v?'var(--text)':'var(--muted)',border:'none',borderRight:'1px solid var(--border)'}}>
+              {l}
+              {v==='alerts'&&totalAlerts>0&&<span style={{background:'var(--red)',color:'#fff',borderRadius:10,fontSize:10,fontWeight:700,padding:'1px 6px',lineHeight:1.4}}>{totalAlerts}</span>}
+            </button>
           ))}
         </div>
 
@@ -411,7 +454,7 @@ export default function Finance() {
               : (
                 <div className="card" style={{marginBottom:0}}>
                   <div className="card-title">NOVO CLIENTE</div>
-                  <div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr',gap:10,marginBottom:10}}>
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:10}}>
                     <div>
                       <div className="input-label">NOME</div>
                       <input className="input" placeholder="Nome completo" value={newClient.name} onChange={e=>setNewClient(f=>({...f,name:e.target.value}))}/>
@@ -432,7 +475,7 @@ export default function Finance() {
                       </select>
                     </div>
                   </div>
-                  <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:10}}>
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:10}}>
                     <div>
                       <div className="input-label">VALOR STANDARD (€/mês)</div>
                       <input className="input" type="number" placeholder="0" value={newClient.standard_value} onChange={e=>setNewClient(f=>({...f,standard_value:e.target.value}))}/>
@@ -455,7 +498,7 @@ export default function Finance() {
                       <strong style={{color:'var(--accent)'}}>{fmt(Number(newClient.standard_value||0)-Number(newClient.value_to_professor||0))}</strong>
                     </div>
                   ) : null}
-                  <div style={{display:'flex',gap:20,marginBottom:14}}>
+                  <div style={{display:'flex',gap:20,marginBottom:14,flexWrap:'wrap'}}>
                     <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,cursor:'pointer'}}>
                       <input type="checkbox" checked={newClient.has_pack} onChange={e=>setNewClient(f=>({...f,has_pack:e.target.checked}))}/>
                       Tem Pack
@@ -464,6 +507,15 @@ export default function Finance() {
                       <input type="checkbox" checked={newClient.has_insurance} onChange={e=>setNewClient(f=>({...f,has_insurance:e.target.checked}))}/>
                       Tem Seguro
                     </label>
+                    {newClient.has_insurance && (
+                      <div style={{display:'flex',alignItems:'center',gap:6,fontSize:12}}>
+                        <span style={{color:'var(--muted)'}}>Pago em:</span>
+                        <select className="input" style={{padding:'3px 6px',fontSize:12}} value={newClient.insurance_month} onChange={e=>setNewClient(f=>({...f,insurance_month:e.target.value}))}>
+                          {MONTHS.map(m=><option key={m} value={m}>{m}</option>)}
+                        </select>
+                        <input className="input" type="number" style={{width:70,padding:'3px 6px',fontSize:12}} value={newClient.insurance_year} onChange={e=>setNewClient(f=>({...f,insurance_year:e.target.value}))}/>
+                      </div>
+                    )}
                     <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,cursor:'pointer'}}>
                       <input type="checkbox" checked={newClient.has_invoice} onChange={e=>setNewClient(f=>({...f,has_invoice:e.target.checked}))}/>
                       Tem Fatura (IVA 23%)
@@ -484,8 +536,8 @@ export default function Finance() {
             ))}
           </div>
 
-          <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'hidden'}}>
-            <table style={{width:'100%',borderCollapse:'collapse'}}>
+          <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto'}}>
+            <table style={{width:'100%',borderCollapse:'collapse',minWidth:560}}>
               <thead><tr style={{background:'var(--card2)'}}>
                 {['Cliente','Habitus','Professor','Data','Estado'].map((h,i)=>(
                   <th key={h} style={{textAlign:i>=1&&i<=2?'right':i===4?'right':'left',fontSize:10,fontWeight:500,letterSpacing:2,textTransform:'uppercase',color:'var(--muted)',padding:'9px 12px',borderBottom:'1px solid var(--border)'}}>{h}</th>
@@ -521,7 +573,31 @@ export default function Finance() {
                             )}
                             <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
                             {c.has_pack&&<span style={{background:'#EAF3DE',color:'#3B6D11',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>PACK</span>}
-                            {c.has_insurance&&<span style={{background:'#E6F1FB',color:'#185FA5',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>SEG</span>}
+                            {c.has_insurance && (
+                              editingInsurance === c.id ? (
+                                <span style={{display:'flex',gap:3,alignItems:'center'}} onClick={e=>e.stopPropagation()}>
+                                  <select className="input" style={{padding:'1px 3px',fontSize:9,height:20}} value={editInsuranceVal.month} onChange={e=>setEditInsuranceVal(v=>({...v,month:e.target.value}))}>
+                                    {MONTHS.map(m=><option key={m} value={m}>{m}</option>)}
+                                  </select>
+                                  <input className="input" type="number" style={{width:48,padding:'1px 3px',fontSize:9,height:20}} value={editInsuranceVal.year} onChange={e=>setEditInsuranceVal(v=>({...v,year:e.target.value}))}/>
+                                  <button onClick={()=>saveInsurance(c)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:4,padding:'1px 5px',fontSize:10,cursor:'pointer',lineHeight:1}}>✓</button>
+                                  <button onClick={()=>setEditingInsurance(null)} style={{background:'none',border:'1px solid var(--border)',color:'var(--muted)',borderRadius:4,padding:'1px 4px',fontSize:10,cursor:'pointer',lineHeight:1}}>✕</button>
+                                </span>
+                              ) : (() => {
+                                const status = insuranceStatus(c);
+                                const st = INSURANCE_STYLE[status];
+                                const label = status==='expired' ? 'SEG ⚠' : status==='soon' ? 'SEG !' : 'SEG';
+                                const title = status==='none'
+                                  ? 'Sem data de pagamento — clica para indicar'
+                                  : `Seguro pago em ${c.insurance_month} ${c.insurance_year}` + (status==='expired' ? ' — venceu, renovar!' : status==='soon' ? ' — a renovar em breve' : '');
+                                return (
+                                  <button onClick={e=>{e.stopPropagation();openInsuranceEdit(c);}} title={title}
+                                    style={{background:st.bg,color:st.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4,border:st.border,cursor:'pointer'}}>
+                                    {label}
+                                  </button>
+                                );
+                              })()
+                            )}
                             <button onClick={e=>{e.stopPropagation();toggleInvoice(c);}} title={c.has_invoice?'Tem fatura (clica para remover)':'Sem fatura (clica para ativar)'} style={{background:c.has_invoice?'#FFF3E0':'transparent',color:c.has_invoice?'#E65100':'var(--muted)',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4,border:c.has_invoice?'1px solid #E65100':'1px dashed var(--border)',cursor:'pointer'}}>FAT</button>
                           </div>
                           <div style={{fontSize:10,color:'var(--muted)',fontFamily:'monospace',marginTop:2}}>{c.sessions} · Total: {fmt(getValue(c.id))}</div>
@@ -532,7 +608,7 @@ export default function Finance() {
                         <td style={{padding:'10px 12px',textAlign:'right',fontSize:12,color:'var(--muted)'}}>{fmt(getProfValue(c.id))}</td>
                         <td style={{padding:'10px 12px',fontSize:11,color:'var(--muted)',fontStyle:'italic'}}>{getDate(c.id)}</td>
                         <td style={{padding:'10px 12px',textAlign:'right'}}>
-                          <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:6}}>
+                          <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:6,flexWrap:'wrap'}}>
                             <button onClick={()=>toggle(c)} style={{fontSize:11,fontWeight:500,padding:'5px 11px',borderRadius:6,cursor:'pointer',background:p?'var(--red-bg)':'var(--green-bg)',border:p?'1px solid var(--red-b)':'1px solid var(--green-b)',color:p?'var(--red)':'var(--green)'}}>
                               {p?'✕ Desfazer':'✓ Pago'}
                             </button>
@@ -544,7 +620,7 @@ export default function Finance() {
                       {isEditing&&(
                         <tr key={`${c.id}-edit`} style={{background:'var(--accent-bg)',borderBottom:'1px solid var(--border)'}}>
                           <td colSpan={5} style={{padding:'12px 14px'}}>
-                            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr 1fr auto',gap:10,alignItems:'flex-end'}}>
+                            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10,alignItems:'flex-end'}}>
                               <div>
                                 <div style={{fontSize:10,color:'var(--muted)',marginBottom:4,fontFamily:'monospace',letterSpacing:1}}>VALOR TOTAL</div>
                                 <input type="number" className="input" value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} style={{fontSize:13}}/>
@@ -605,8 +681,8 @@ export default function Finance() {
                 {showInactive ? '▾' : '▸'} INATIVOS ({inactive.length})
               </button>
               {showInactive && (
-                <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'hidden',marginTop:8}}>
-                  <table style={{width:'100%',borderCollapse:'collapse'}}>
+                <div style={{border:'1px solid var(--border)',borderRadius:10,overflow:'auto',marginTop:8}}>
+                  <table style={{width:'100%',borderCollapse:'collapse',minWidth:420}}>
                     <tbody>
                       {inactive.map(c=>(
                         <tr key={c.id} style={{borderBottom:'1px solid var(--border)',opacity:0.6}}>
@@ -633,7 +709,7 @@ export default function Finance() {
           <div>
             <div className="card" style={{marginBottom:16}}>
               <div className="card-title">ADICIONAR DESPESA</div>
-              <div style={{display:'grid',gridTemplateColumns:'1fr 100px 130px 150px',gap:10,marginBottom:10}}>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:10,marginBottom:10}}>
                 <input className="input" placeholder="Descrição" value={newCost.label} onChange={e=>setNewCost(f=>({...f,label:e.target.value}))}/>
                 <input className="input" type="number" placeholder="Valor €" value={newCost.value} onChange={e=>setNewCost(f=>({...f,value:e.target.value}))}/>
                 <select className="input" value={newCost.type} onChange={e=>setNewCost(f=>({...f,type:e.target.value}))}>
@@ -765,6 +841,87 @@ export default function Finance() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* ── AVISOS ────────────────────────────────── */}
+        {tab==='alerts' && (
+          <div>
+            {totalAlerts===0 ? (
+              <div style={{textAlign:'center',padding:'40px 20px',color:'var(--muted)',fontSize:13}}>
+                🎉 Tudo em dia — sem pagamentos em falta nem seguros a renovar.
+              </div>
+            ) : (<>
+              <div style={{marginBottom:20}}>
+                <div style={{fontSize:11,fontWeight:600,letterSpacing:1.5,textTransform:'uppercase',color:'var(--muted)',marginBottom:10}}>
+                  Pagamentos em falta ({month}) — {unpaidAlerts.length}
+                </div>
+                {unpaidAlerts.length===0 ? (
+                  <div style={{fontSize:12,color:'var(--muted)',fontStyle:'italic'}}>Sem pagamentos em falta.</div>
+                ) : (
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))',gap:12}}>
+                    {unpaidAlerts.map(c=>{
+                      const tag=getTag(c.type);
+                      return (
+                        <div key={c.id} style={{background:'var(--card)',border:'1px solid var(--red-b)',borderRadius:10,padding:'12px 14px'}}>
+                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:10,gap:8}}>
+                            <div>
+                              <div style={{fontWeight:700,fontSize:14,marginBottom:3}}>{c.name}</div>
+                              <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
+                            </div>
+                            <div style={{fontFamily:'monospace',fontWeight:700,fontSize:16,color:'var(--red)',whiteSpace:'nowrap'}}>{fmt(getValue(c.id))}</div>
+                          </div>
+                          <button onClick={()=>toggle(c)} style={{width:'100%',fontSize:11,fontWeight:600,padding:'7px',borderRadius:6,cursor:'pointer',background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)'}}>✓ Marcar como pago</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div style={{fontSize:11,fontWeight:600,letterSpacing:1.5,textTransform:'uppercase',color:'var(--muted)',marginBottom:10}}>
+                  Seguros a renovar — {insuranceAlerts.length}
+                </div>
+                {insuranceAlerts.length===0 ? (
+                  <div style={{fontSize:12,color:'var(--muted)',fontStyle:'italic'}}>Sem seguros a renovar.</div>
+                ) : (
+                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))',gap:12}}>
+                    {insuranceAlerts.map(c=>{
+                      const tag=getTag(c.type);
+                      const status=insuranceStatus(c);
+                      const expired=status==='expired';
+                      return (
+                        <div key={c.id} style={{background:'var(--card)',border:`1px solid ${expired?'var(--red-b)':'#E65100'}`,borderRadius:10,padding:'12px 14px'}}>
+                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6,gap:8}}>
+                            <div>
+                              <div style={{fontWeight:700,fontSize:14,marginBottom:3}}>{c.name}</div>
+                              <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
+                            </div>
+                            <span style={{fontSize:9,fontWeight:700,padding:'2px 7px',borderRadius:4,whiteSpace:'nowrap',background:expired?'var(--red-bg)':'#FFF3E0',color:expired?'var(--red)':'#E65100'}}>
+                              {expired?'VENCIDO':'A RENOVAR'}
+                            </span>
+                          </div>
+                          <div style={{fontSize:11,color:'var(--muted)',marginBottom:10}}>Pago em {c.insurance_month} {c.insurance_year}</div>
+                          {editingInsurance===c.id ? (
+                            <div style={{display:'flex',gap:4,alignItems:'center'}}>
+                              <select className="input" style={{flex:1,padding:'5px 6px',fontSize:11}} value={editInsuranceVal.month} onChange={e=>setEditInsuranceVal(v=>({...v,month:e.target.value}))}>
+                                {MONTHS.map(m=><option key={m} value={m}>{m}</option>)}
+                              </select>
+                              <input className="input" type="number" style={{width:64,padding:'5px 6px',fontSize:11}} value={editInsuranceVal.year} onChange={e=>setEditInsuranceVal(v=>({...v,year:e.target.value}))}/>
+                              <button onClick={()=>saveInsurance(c)} style={{background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)',borderRadius:6,padding:'5px 9px',fontSize:11,cursor:'pointer'}}>✓</button>
+                              <button onClick={()=>setEditingInsurance(null)} style={{background:'none',border:'1px solid var(--border)',color:'var(--muted)',borderRadius:6,padding:'5px 8px',fontSize:11,cursor:'pointer'}}>✕</button>
+                            </div>
+                          ) : (
+                            <button onClick={()=>openInsuranceEdit(c)} style={{width:'100%',fontSize:11,fontWeight:600,padding:'7px',borderRadius:6,cursor:'pointer',background:expired?'var(--red-bg)':'#FFF3E0',border:`1px solid ${expired?'var(--red-b)':'#E65100'}`,color:expired?'var(--red)':'#E65100'}}>↻ Atualizar pagamento</button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>)}
           </div>
         )}
       </>)}

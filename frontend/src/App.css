@@ -315,4 +315,16 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
   .form-grid{grid-template-columns:1fr 1fr}
   .form-row{grid-template-columns:1fr}
   .logo-sub{display:none}
+  .header{padding:0 10px}
+  .logo{gap:8px}
+  .logo-img{height:36px;width:36px}
+  .logo-name{font-size:15px;letter-spacing:2px}
+  .nav{gap:2px}
+  .nav button{padding:6px 9px;font-size:10.5px}
+}
+
+/* ── RESPONSIVO GERAL (tablets pequenos / telemóveis grandes) ── */
+@media(max-width:767px){
+  .main{padding:14px 10px}
+  #admin-view{max-width:100%}
 }
