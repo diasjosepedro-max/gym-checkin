@@ -377,13 +377,15 @@ export default function Finance() {
   });
   const saraRecebidoTotal     = saraRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
   const cristinaRecebidoTotal = cristinaRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
-  // Transferência única entre as duas (não duas em sentidos opostos): a despesa
-  // fixa fica de fora desta conta (cada uma paga a sua parte à parte, "fica como
-  // está") - o que sobra é só o salário + lucro de cada uma, que tem de bater
-  // certo com o que já recebeu fisicamente. Positivo = a Sara recebeu a mais e
-  // tem de transferir a diferença à Cristina; negativo = é a Cristina que
-  // transfere a diferença à Sara.
-  const transferSaraParaCristina = saraRecebidoTotal - (saraPayout + saraValor);
+  // A Sara paga a despesa fixa a 100% (não a dividir fisicamente) - por isso a
+  // Cristina tem sempre de lhe devolver a parte dela (50% da despesa), além de
+  // acertarem o salário+lucro contra o que cada uma já recebeu dos clientes.
+  // Tudo isto resulta numa única transferência, numa única direção (o que falta
+  // a uma é sempre exatamente o que sobra à outra).
+  const saraDireito    = saraPayout + saraValor;          // salário + lucro, sem despesa
+  const cristinaDireito = cristinaPayout + cristinaValor;
+  const despesaReembolsoCristina = despesasFixasRestantes * 0.5; // Cristina deve isto à Sara
+  const transferSaraParaCristina = (saraRecebidoTotal - saraDireito) - despesaReembolsoCristina;
 
   let tableClients = active;
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
@@ -598,6 +600,16 @@ export default function Finance() {
 
           <div style={{paddingTop:14,borderTop:'1px solid var(--border)'}}>
             <div className="input-label" style={{marginBottom:10}}>ACERTO DE CONTAS ENTRE SÓCIAS</div>
+
+            <div style={{fontSize:11,marginBottom:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0'}}><span style={{color:'var(--muted)'}}>Sara recebeu dos clientes</span><span style={{color:'var(--green)',fontWeight:600}}>{fmt(saraRecebidoTotal)}</span></div>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0'}}><span style={{color:'var(--muted)'}}>Cristina recebeu dos clientes</span><span style={{color:'var(--green)',fontWeight:600}}>{fmt(cristinaRecebidoTotal)}</span></div>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0',marginTop:6}}><span style={{color:'var(--muted)'}}>Direito da Sara (salário + lucro)</span><span style={{color:'var(--red)',fontWeight:600}}>−{fmt(saraDireito)}</span></div>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0'}}><span style={{color:'var(--muted)'}}>Direito da Cristina (salário + lucro)</span><span style={{color:'var(--red)',fontWeight:600}}>−{fmt(cristinaDireito)}</span></div>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0',marginTop:6}}><span style={{color:'var(--muted)'}}>Despesa fixa total (a Sara paga 100%, mas só lhe cabem 50%)</span><span style={{fontWeight:600}}>{fmt(despesasFixasRestantes)}</span></div>
+              <div style={{display:'flex',justifyContent:'space-between',padding:'3px 0'}}><span style={{color:'var(--muted)'}}>→ Cristina deve esses 50% à Sara</span><span style={{color:'var(--accent)',fontWeight:600}}>{fmt(despesaReembolsoCristina)}</span></div>
+            </div>
+
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',background:'var(--card2)',borderRadius:8}}>
               {Math.abs(transferSaraParaCristina)<0.01
                 ? <span style={{color:'var(--muted)',fontSize:13}}>Contas certas — ninguém tem de transferir nada.</span>
@@ -606,7 +618,7 @@ export default function Finance() {
                   : <span style={{fontSize:13}}><strong>Cristina</strong> transfere <strong style={{color:'var(--accent)'}}>{fmt(Math.abs(transferSaraParaCristina))}</strong> à <strong>Sara</strong></span>
               }
             </div>
-            <div style={{fontSize:10,color:'var(--muted)',marginTop:8}}>Compara o que cada uma recebeu fisicamente dos clientes com o seu salário + divisão de lucros (sem a despesa fixa, que cada uma trata à parte). Uma só transferência, numa só direção.</div>
+            <div style={{fontSize:10,color:'var(--muted)',marginTop:8}}>Resultado = (o que cada uma recebeu dos clientes − o que lhe cabe de salário/lucro) ajustado pelo facto de a Sara pagar a despesa fixa toda. Uma só transferência, numa só direção.</div>
           </div>
         </div>
 
