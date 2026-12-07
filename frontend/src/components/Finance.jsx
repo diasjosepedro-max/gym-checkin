@@ -33,6 +33,7 @@ export default function Finance() {
   const [editInsuranceVal, setEditInsuranceVal] = useState({ month:'', year:'' });
 
   const [showInactive, setShowInactive] = useState(false);
+  const [payingClientId, setPayingClientId] = useState(null); // cliente a confirmar quem recebeu
 
   // Novo cliente
   const [showNewClient, setShowNewClient] = useState(false);
@@ -83,6 +84,7 @@ export default function Finance() {
   const getHabValue  = cid => getValue(cid) - getProfValue(cid);
   const isPaid       = cid => payments.find(p=>p.client_id===cid)?.paid===true;
   const getDate      = cid => payments.find(p=>p.client_id===cid)?.payment_date||'';
+  const getReceivedBy = cid => payments.find(p=>p.client_id===cid)?.received_by||null;
   const getMonthTotal = tid => tMonthTotals.find(t => t.teacher_id === tid) || { session_count: 0, is_expense: false };
   const getClientProfTotal = tid => withVal
     .filter(c => (getVal(c.id)?.monthly_professor_id || c.professor_id) === tid)
@@ -130,17 +132,29 @@ export default function Finance() {
     await loadAll();
   }
 
-  // Toggle pagamento (optimistic)
+  // Desfazer pagamento (optimistic). Marcar como pago passa a exigir escolher
+  // quem recebeu (Sara/Cristina) - ver markPaid/payingClientId.
   async function toggle(client) {
     const was = isPaid(client.id);
-    const date = was ? '' : new Date().toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'});
+    if (!was) { setPayingClientId(client.id); return; }
+    setPayments(prev => prev.map(p => p.client_id === client.id ? {...p, paid:false, payment_date:'', received_by:null} : p));
+    try {
+      await api.post('/finance/payments',{client_id:client.id,month,year,paid:false,payment_date:'',received_by:null});
+      await loadAll();
+    } catch(e) { await loadAll(); }
+  }
+
+  // Marcar como pago, indicando quem recebeu fisicamente (Sara/Cristina)
+  async function markPaid(client, receivedById) {
+    const date = new Date().toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'});
     setPayments(prev => {
       const exists = prev.find(p => p.client_id === client.id);
-      if (exists) return prev.map(p => p.client_id === client.id ? {...p, paid: !was, payment_date: date} : p);
-      return [...prev, { client_id: client.id, paid: !was, payment_date: date }];
+      if (exists) return prev.map(p => p.client_id === client.id ? {...p, paid:true, payment_date:date, received_by:receivedById} : p);
+      return [...prev, { client_id: client.id, paid:true, payment_date:date, received_by:receivedById }];
     });
+    setPayingClientId(null);
     try {
-      await api.post('/finance/payments',{client_id:client.id,month,year,paid:!was,payment_date:date});
+      await api.post('/finance/payments',{client_id:client.id,month,year,paid:true,payment_date:date,received_by:receivedById});
       await loadAll();
     } catch(e) { await loadAll(); }
   }
@@ -338,6 +352,24 @@ export default function Finance() {
   const saraValorPrev     = lucroSociasPrev * saraQuotaPrev;
   const cristinaValorPrev = lucroSociasPrev * cristinaQuotaPrev;
 
+  // Total a que cada sócia TEM DIREITO este mês (salário + lucro − despesa fixa atribuída)
+  const saraTotalReceber     = saraPayout + saraValor - despesasFixasRestantes*0.5;
+  const cristinaTotalReceber = cristinaPayout + cristinaValor - despesasFixasRestantes*0.5;
+
+  // ── QUEM RECEBEU O QUÊ (reconciliação de caixa entre sócias) ────────
+  const paidClients = withVal.filter(c => isPaid(c.id));
+  const saraRecebidoList     = sara ? paidClients.filter(c => getReceivedBy(c.id) === sara.id) : [];
+  const cristinaRecebidoList = cristina ? paidClients.filter(c => getReceivedBy(c.id) === cristina.id) : [];
+  const semIndicacaoList     = paidClients.filter(c => {
+    const r = getReceivedBy(c.id);
+    return r !== sara?.id && r !== cristina?.id;
+  });
+  const saraRecebidoTotal     = saraRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
+  const cristinaRecebidoTotal = cristinaRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
+  // Positivo = recebeu a mais do que lhe cabe (tem de transferir à outra); negativo = recebeu a menos (a outra transfere-lhe)
+  const saraDelta     = saraRecebidoTotal - saraTotalReceber;
+  const cristinaDelta = cristinaRecebidoTotal - cristinaTotalReceber;
+
   let tableClients = active;
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
   if (filter==='unpaid') tableClients = tableClients.filter(c=>!isPaid(c.id));
@@ -517,6 +549,52 @@ export default function Finance() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Quem Recebeu O Quê */}
+        <div className="cls-row" style={{marginBottom:20}}>
+          <div className="card-title" style={{marginBottom:12}}>QUEM RECEBEU O QUÊ</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginBottom:14}}>
+            {[['Sara Mariz',sara,saraRecebidoList,saraRecebidoTotal],['Cristina Machado',cristina,cristinaRecebidoList,cristinaRecebidoTotal]].map(([name,t,list,totalRecebido])=>(
+              <div key={name} style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:10,padding:'12px 14px'}}>
+                <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>{name}</div>
+                {list.length===0
+                  ? <div style={{fontSize:11,color:'var(--muted)',fontStyle:'italic',marginBottom:8}}>Ainda não recebeu nenhum pagamento este mês.</div>
+                  : list.map(c=>(
+                      <div key={c.id} style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
+                        <span>{c.name}</span><span style={{color:'var(--green)',fontWeight:500}}>{fmt(getValue(c.id))}</span>
+                      </div>
+                    ))
+                }
+                <div style={{display:'flex',justifyContent:'space-between',paddingTop:8,marginTop:8,borderTop:'1px dashed var(--border2)'}}>
+                  <span style={{fontSize:11,fontWeight:600}}>Total recebido</span>
+                  <span style={{fontSize:14,fontWeight:700,color:'var(--green)'}}>{fmt(totalRecebido)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {semIndicacaoList.length>0 && (
+            <div style={{fontSize:11,color:'var(--muted)',marginBottom:14,padding:'8px 12px',background:'var(--card2)',borderRadius:8}}>
+              ⚠ {semIndicacaoList.length} pagamento{semIndicacaoList.length!==1?'s':''} sem indicação de quem recebeu ({semIndicacaoList.map(c=>c.name).join(', ')}) — não entra{semIndicacaoList.length!==1?'m':''} na reconciliação abaixo.
+            </div>
+          )}
+
+          <div style={{paddingTop:14,borderTop:'1px solid var(--border)'}}>
+            <div className="input-label" style={{marginBottom:10}}>RECONCILIAÇÃO — TRANSFERÊNCIAS ENTRE SÓCIAS</div>
+            {[['Sara Mariz',saraDelta],['Cristina Machado',cristinaDelta]].map(([name,delta])=>(
+              <div key={name} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',fontSize:12,borderBottom:'1px solid var(--border)'}}>
+                <span>{name}</span>
+                {Math.abs(delta)<0.01
+                  ? <span style={{color:'var(--muted)'}}>Contas certas</span>
+                  : delta>0
+                    ? <span style={{color:'var(--red)',fontWeight:600}}>Transferir {fmt(delta)} à outra sócia</span>
+                    : <span style={{color:'var(--green)',fontWeight:600}}>Receber {fmt(Math.abs(delta))} da outra sócia</span>
+                }
+              </div>
+            ))}
+            <div style={{fontSize:10,color:'var(--muted)',marginTop:8}}>Diferença entre o que cada uma recebeu fisicamente dos clientes e o que lhe cabe (do card Divisão de Lucros acima). As despesas fixas gerais não entram nesta conta.</div>
           </div>
         </div>
 
@@ -701,13 +779,26 @@ export default function Finance() {
                       </div>
 
                       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',paddingTop:10,borderTop:'1px solid var(--border)'}}>
-                        <span style={{fontSize:11,color:'var(--muted)',fontStyle:'italic'}}>{getDate(c.id) || '— sem data —'}</span>
-                        <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                          <button onClick={()=>toggle(c)} style={{fontSize:12,fontWeight:600,padding:'8px 14px',borderRadius:6,cursor:'pointer',background:p?'var(--red-bg)':'var(--green-bg)',border:p?'1px solid var(--red-b)':'1px solid var(--green-b)',color:p?'var(--red)':'var(--green)'}}>
-                            {p?'✕ Desfazer':'✓ Pago'}
-                          </button>
-                          <button onClick={()=>deactivateClient(c)} title="Desativar cliente" style={{fontSize:12,padding:'8px 12px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>Desativar</button>
-                        </div>
+                        <span style={{fontSize:11,color:'var(--muted)',fontStyle:'italic'}}>
+                          {getDate(c.id) || '— sem data —'}
+                          {p && getReceivedBy(c.id) && <span> · recebido por {teachers.find(t=>t.id===getReceivedBy(c.id))?.name || '?'}</span>}
+                        </span>
+                        {payingClientId===c.id ? (
+                          <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
+                            <span style={{fontSize:11,color:'var(--muted)'}}>Quem recebeu?</span>
+                            {[sara,cristina].filter(Boolean).map(t=>(
+                              <button key={t.id} onClick={()=>markPaid(c,t.id)} style={{fontSize:12,fontWeight:600,padding:'7px 12px',borderRadius:6,cursor:'pointer',background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)'}}>{t.name.split(' ')[0]}</button>
+                            ))}
+                            <button onClick={()=>setPayingClientId(null)} style={{fontSize:12,padding:'7px 10px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>✕</button>
+                          </div>
+                        ) : (
+                          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                            <button onClick={()=>toggle(c)} style={{fontSize:12,fontWeight:600,padding:'8px 14px',borderRadius:6,cursor:'pointer',background:p?'var(--red-bg)':'var(--green-bg)',border:p?'1px solid var(--red-b)':'1px solid var(--green-b)',color:p?'var(--red)':'var(--green)'}}>
+                              {p?'✕ Desfazer':'✓ Pago'}
+                            </button>
+                            <button onClick={()=>deactivateClient(c)} title="Desativar cliente" style={{fontSize:12,padding:'8px 12px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>Desativar</button>
+                          </div>
+                        )}
                       </div>
 
                       {/* Edição inline do valor mensal */}
@@ -958,7 +1049,16 @@ export default function Finance() {
                             </div>
                             <div style={{fontFamily:'monospace',fontWeight:700,fontSize:16,color:'var(--red)',whiteSpace:'nowrap'}}>{fmt(getValue(c.id))}</div>
                           </div>
-                          <button onClick={()=>toggle(c)} style={{width:'100%',fontSize:11,fontWeight:600,padding:'7px',borderRadius:6,cursor:'pointer',background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)'}}>✓ Marcar como pago</button>
+                          {payingClientId===c.id ? (
+                            <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
+                              {[sara,cristina].filter(Boolean).map(t=>(
+                                <button key={t.id} onClick={()=>markPaid(c,t.id)} style={{flex:'1 1 70px',fontSize:11,fontWeight:600,padding:'7px',borderRadius:6,cursor:'pointer',background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)'}}>{t.name.split(' ')[0]}</button>
+                              ))}
+                              <button onClick={()=>setPayingClientId(null)} style={{fontSize:11,padding:'7px 10px',borderRadius:6,cursor:'pointer',background:'none',border:'1px solid var(--border)',color:'var(--muted)'}}>✕</button>
+                            </div>
+                          ) : (
+                            <button onClick={()=>toggle(c)} style={{width:'100%',fontSize:11,fontWeight:600,padding:'7px',borderRadius:6,cursor:'pointer',background:'var(--green-bg)',border:'1px solid var(--green-b)',color:'var(--green)'}}>✓ Marcar como pago</button>
+                          )}
                         </div>
                       );
                     })}

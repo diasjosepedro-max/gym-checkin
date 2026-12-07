@@ -7,6 +7,9 @@ db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS deactivated_mon
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS deactivated_year INTEGER`).catch(() => {});
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS insurance_month VARCHAR(3)`).catch(() => {});
 db.query(`ALTER TABLE financial_clients ADD COLUMN IF NOT EXISTS insurance_year INTEGER`).catch(() => {});
+// Quem recebeu fisicamente o pagamento do cliente este mês (Sara/Cristina) -
+// para reconciliar entre as socias independentemente de quem é o professor.
+db.query(`ALTER TABLE financial_payments ADD COLUMN IF NOT EXISTS received_by UUID`).catch(() => {});
 
 db.query(`
   CREATE TABLE IF NOT EXISTS teacher_month_totals (
@@ -184,13 +187,13 @@ router.get('/payments', auth, async (req, res) => {
 
 router.post('/payments', auth, async (req, res) => {
   try {
-    const { client_id, month, year=new Date().getFullYear(), paid, payment_date } = req.body;
+    const { client_id, month, year=new Date().getFullYear(), paid, payment_date, received_by } = req.body;
     const { rows } = await db.query(`
-      INSERT INTO financial_payments (client_id,month,year,paid,payment_date)
-      VALUES ($1,$2,$3,$4,$5)
-      ON CONFLICT (client_id,month,year) DO UPDATE SET paid=$4,payment_date=$5,updated_at=NOW()
+      INSERT INTO financial_payments (client_id,month,year,paid,payment_date,received_by)
+      VALUES ($1,$2,$3,$4,$5,$6)
+      ON CONFLICT (client_id,month,year) DO UPDATE SET paid=$4,payment_date=$5,received_by=$6,updated_at=NOW()
       RETURNING *`,
-      [client_id, month, year, paid, payment_date||'']
+      [client_id, month, year, paid, payment_date||'', received_by||null]
     );
     res.json(rows[0]);
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
