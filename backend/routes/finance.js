@@ -375,11 +375,18 @@ router.get('/annual', auth, async (req, res) => {
       db.query('SELECT * FROM financial_costs WHERE year=$1', [year]),
       db.query('SELECT * FROM teachers'),
       db.query('SELECT * FROM teacher_month_totals WHERE year=$1', [year]),
-      db.query('SELECT id, active, has_invoice, deactivated_month, deactivated_year FROM financial_clients'),
+      db.query('SELECT id, active, has_invoice, deactivated_month, deactivated_year, professor_id FROM financial_clients'),
     ]);
     const teacherById = new Map(teachers.rows.map(t => [t.id, t]));
     const clientById  = new Map(clients.rows.map(c => [c.id, c]));
     const monthIndex  = Object.fromEntries(MONTHS.map((m,i) => [m,i]));
+
+    // Divisão de lucros entre sócias (Sara Mariz / Cristina Machado) — só faz
+    // sentido a partir de Dez/2026, que é quando a sociedade passa a existir.
+    const sociaByName = name => teachers.rows.find(t => t.name.trim().toLowerCase() === name.toLowerCase());
+    const sara = sociaByName('Sara Mariz');
+    const cristina = sociaByName('Cristina Machado');
+    const partnershipActiveForMonth = month => Number(year) > 2026 || (Number(year) === 2026 && month === 'Dez');
     // Um cliente conta para um mês se: estiver ativo, ou se estava ativo nesse mês
     // (desativado num período posterior). Clientes desativados sem período registado
     // (desativados antes desta funcionalidade existir) ficam de fora, para não repetir
@@ -412,7 +419,27 @@ router.get('/annual', auth, async (req, res) => {
         return clientById.get(v.client_id)?.has_invoice ? s + Number(v.value)*0.23 : s;
       }, 0);
       const custos = fixedCosts + teacherSessionCosts + professorClientCosts + ivaTotal;
-      return { month, previsto, recebido, custos, lucro: recebido-custos };
+
+      let sara_valor = null, cristina_valor = null;
+      if (partnershipActiveForMonth(month) && sara && cristina) {
+        const payoutFor = teacherId => mVals.reduce((s,v) => {
+          const effectiveTeacherId = v.monthly_professor_id || clientById.get(v.client_id)?.professor_id;
+          return effectiveTeacherId === teacherId ? s + Number(v.professor_value||0) : s;
+        }, 0);
+        const saraPayout = payoutFor(sara.id);
+        const cristinaPayout = payoutFor(cristina.id);
+        const despesasFixasRestantes = custos - saraPayout - cristinaPayout;
+        const lucroSocias = recebido - despesasFixasRestantes;
+        const saraPct = recebido > 0 ? saraPayout/recebido : 0;
+        const cristinaPct = recebido > 0 ? cristinaPayout/recebido : 0;
+        const pctSum = saraPct + cristinaPct;
+        const saraQuota = pctSum > 0 ? saraPct/pctSum : 0.5;
+        const cristinaQuota = pctSum > 0 ? cristinaPct/pctSum : 0.5;
+        sara_valor = Math.round(lucroSocias * saraQuota * 100) / 100;
+        cristina_valor = Math.round(lucroSocias * cristinaQuota * 100) / 100;
+      }
+
+      return { month, previsto, recebido, custos, lucro: recebido-custos, sara_valor, cristina_valor };
     });
     res.json(result);
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }

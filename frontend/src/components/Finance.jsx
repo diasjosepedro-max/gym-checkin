@@ -4,6 +4,8 @@ import api from '../api';
 
 const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const fmt = v => !v && v!==0 ? '—' : v===0 ? '0 €' : (Math.round(v*10)/10)%1===0 ? Math.round(v)+' €' : (Math.round(v*10)/10).toFixed(1)+' €';
+const pct = v => (Math.round((v||0)*10000)/100).toFixed(2)+'%';
+const SOCIAS = ['Sara Mariz', 'Cristina Machado'];
 const TAG = { PT:{bg:'#E6F1FB',c:'#185FA5'}, Pilates:{bg:'#E1F5EE',c:'#0F6E56'}, Grupo:{bg:'#FAEEDA',c:'#854F0B'} };
 const getTag = t => TAG[t] || {bg:'var(--card2)',c:'var(--muted)'};
 
@@ -278,7 +280,7 @@ export default function Finance() {
       Pago:isPaid(c.id)?'Sim':'Não', Data:getDate(c.id),
     }));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),`${month} ${year}`);
-    if (annualData.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(annualData.map(r=>({Mês:r.month,Previsto:r.previsto,Recebido:r.recebido,Custos:r.custos,Lucro:r.lucro}))),`Anual ${year}`);
+    if (annualData.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(annualData.map(r=>({Mês:r.month,Previsto:r.previsto,Recebido:r.recebido,Custos:r.custos,Lucro:r.lucro,'Sara Mariz':r.sara_valor??'','Cristina Machado':r.cristina_valor??''}))),`Anual ${year}`);
     XLSX.writeFile(wb,`habitus_${month}_${year}.xlsx`);
   }
 
@@ -301,6 +303,25 @@ export default function Finance() {
   const totalCosts     = fcTotal + tcTotal;
   const profit         = received - totalCosts - clientProfTotal - ivaTotal;
   const projected      = total - totalCosts - clientProfTotal - ivaTotal;
+
+  // ── DIVISÃO DE LUCROS (sócias) ─────────────────────────────────────
+  // Despesas fixas = todos os custos - o que é pago à Sara e à Cristina
+  // (esse valor passa a ser repartido 50/50 entre as duas como despesa fixa delas).
+  // O que sobra do total recebido depois disso é o lucro, dividido entre as duas
+  // na proporção da sua contribuição (valor pago a cada uma / total recebido).
+  const custosTotais   = totalCosts + clientProfTotal + ivaTotal;
+  const [sara, cristina] = SOCIAS.map(name => teachers.find(t => t.name.trim().toLowerCase() === name.toLowerCase()));
+  const saraPayout     = sara ? getClientProfTotal(sara.id) : 0;
+  const cristinaPayout = cristina ? getClientProfTotal(cristina.id) : 0;
+  const despesasFixasRestantes = custosTotais - saraPayout - cristinaPayout;
+  const lucroSocias    = received - despesasFixasRestantes;
+  const saraPct        = received > 0 ? saraPayout/received : 0;
+  const cristinaPct    = received > 0 ? cristinaPayout/received : 0;
+  const pctSum         = saraPct + cristinaPct;
+  const saraQuota      = pctSum > 0 ? saraPct/pctSum : 0.5;
+  const cristinaQuota  = pctSum > 0 ? cristinaPct/pctSum : 0.5;
+  const saraValor      = lucroSocias * saraQuota;
+  const cristinaValor  = lucroSocias * cristinaQuota;
 
   let tableClients = active;
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
@@ -352,11 +373,14 @@ export default function Finance() {
                 <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Recebido</div><div style={{fontSize:13,color:'var(--green)'}}>{fmt(r.recebido)}</div></div>
                 <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Custos</div><div style={{fontSize:13,color:'var(--red)'}}>{fmt(r.custos)}</div></div>
                 <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro</div><div style={{fontSize:13,fontWeight:600,color:r.lucro>=0?'var(--green)':'var(--red)'}}>{fmt(r.lucro)}</div></div>
+                {r.sara_valor!=null&&<div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Sara</div><div style={{fontSize:13,fontWeight:600,color:'var(--accent)'}}>{fmt(r.sara_valor)}</div></div>}
+                {r.cristina_valor!=null&&<div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Cristina</div><div style={{fontSize:13,fontWeight:600,color:'var(--accent)'}}>{fmt(r.cristina_valor)}</div></div>}
               </div>
             </div>
           ))}
           {annualData.length>0&&(()=>{
-            const tot=annualData.reduce((a,r)=>({previsto:a.previsto+r.previsto,recebido:a.recebido+r.recebido,custos:a.custos+r.custos,lucro:a.lucro+r.lucro}),{previsto:0,recebido:0,custos:0,lucro:0});
+            const tot=annualData.reduce((a,r)=>({previsto:a.previsto+r.previsto,recebido:a.recebido+r.recebido,custos:a.custos+r.custos,lucro:a.lucro+r.lucro,sara:a.sara+(r.sara_valor||0),cristina:a.cristina+(r.cristina_valor||0)}),{previsto:0,recebido:0,custos:0,lucro:0,sara:0,cristina:0});
+            const temSocias = annualData.some(r=>r.sara_valor!=null);
             return (
               <div className="cls-row" style={{padding:'12px 16px',marginBottom:0,background:'var(--card2)',borderTop:'2px solid var(--border2)'}}>
                 <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>TOTAL</div>
@@ -365,6 +389,8 @@ export default function Finance() {
                   <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Recebido</div><div style={{fontSize:13,fontWeight:700,color:'var(--green)'}}>{fmt(tot.recebido)}</div></div>
                   <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Custos</div><div style={{fontSize:13,fontWeight:700,color:'var(--red)'}}>{fmt(tot.custos)}</div></div>
                   <div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro</div><div style={{fontSize:13,fontWeight:700,color:tot.lucro>=0?'var(--green)':'var(--red)'}}>{fmt(tot.lucro)}</div></div>
+                  {temSocias&&<div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Sara</div><div style={{fontSize:13,fontWeight:700,color:'var(--accent)'}}>{fmt(tot.sara)}</div></div>}
+                  {temSocias&&<div><div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Cristina</div><div style={{fontSize:13,fontWeight:700,color:'var(--accent)'}}>{fmt(tot.cristina)}</div></div>}
                 </div>
               </div>
             );
@@ -424,6 +450,49 @@ export default function Finance() {
               <div style={{fontSize:'clamp(22px,7vw,32px)',fontWeight:500,color:profit>=0?'var(--green)':'var(--red)'}}>{fmt(profit)}</div>
             </div>
             <div style={s.crow}><span style={{fontSize:11,color:'var(--muted)'}}>Projeção mês completo</span><span style={{fontSize:12,color:'var(--muted)'}}>{fmt(projected)}</span></div>
+          </div>
+        </div>
+
+        {/* Divisão de Lucros (sócias) */}
+        <div className="cls-row" style={{marginBottom:20}}>
+          <div className="card-title" style={{marginBottom:12}}>DIVISÃO DE LUCROS — SÓCIAS</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:14,paddingBottom:14,borderBottom:'1px solid var(--border)'}}>
+            <div>
+              <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Despesas fixas a dividir</div>
+              <div style={{fontSize:15,fontWeight:600}}>{fmt(despesasFixasRestantes)}</div>
+              <div style={{fontSize:10,color:'var(--muted)',marginTop:2}}>Todos os custos − pago à Sara − pago à Cristina</div>
+            </div>
+            <div>
+              <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro a dividir</div>
+              <div style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:lucroSocias>=0?'var(--green)':'var(--red)'}}>{fmt(lucroSocias)}</div>
+              <div style={{fontSize:10,color:'var(--muted)',marginTop:2}}>Total recebido − despesas fixas acima</div>
+            </div>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12}}>
+            {[['Sara Mariz',sara,saraPayout,saraPct,saraQuota,saraValor],['Cristina Machado',cristina,cristinaPayout,cristinaPct,cristinaQuota,cristinaValor]].map(([name,t,payout,rawPct,quota,valor])=>(
+              <div key={name} style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:10,padding:'12px 14px'}}>
+                <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>
+                  {name}
+                  {!t&&<span style={{color:'var(--red)',fontSize:9,fontWeight:500,marginLeft:6}}>(sem professora com este nome)</span>}
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
+                  <span>Despesa fixa atribuída (50%)</span><span>{fmt(despesasFixasRestantes*0.5)}</span>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
+                  <span>Pago a ela este mês</span><span>{fmt(payout)}</span>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
+                  <span>Contribuição (pago / total recebido)</span><span>{pct(rawPct)}</span>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:8}}>
+                  <span>Quota do lucro</span><span>{pct(quota)}</span>
+                </div>
+                <div style={{paddingTop:8,borderTop:'1px dashed var(--border2)'}}>
+                  <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>A receber este mês</div>
+                  <div style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:'var(--accent)'}}>{fmt(valor)}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
