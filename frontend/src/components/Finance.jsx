@@ -314,7 +314,7 @@ export default function Finance() {
   const saraPayout     = sara ? getClientProfTotal(sara.id) : 0;
   const cristinaPayout = cristina ? getClientProfTotal(cristina.id) : 0;
   const despesasFixasRestantes = custosTotais - saraPayout - cristinaPayout;
-  const lucroSocias    = received - despesasFixasRestantes;
+  const lucroSocias    = received - saraPayout - cristinaPayout;
   const saraPct        = received > 0 ? saraPayout/received : 0;
   const cristinaPct    = received > 0 ? cristinaPayout/received : 0;
   const pctSum         = saraPct + cristinaPct;
@@ -465,7 +465,7 @@ export default function Finance() {
             <div>
               <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Lucro a dividir</div>
               <div style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:lucroSocias>=0?'var(--green)':'var(--red)'}}>{fmt(lucroSocias)}</div>
-              <div style={{fontSize:10,color:'var(--muted)',marginTop:2}}>Total recebido − despesas fixas acima</div>
+              <div style={{fontSize:10,color:'var(--muted)',marginTop:2}}>Total recebido − pago à Sara − pago à Cristina</div>
             </div>
           </div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12}}>

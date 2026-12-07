@@ -428,8 +428,7 @@ router.get('/annual', auth, async (req, res) => {
         }, 0);
         const saraPayout = payoutFor(sara.id);
         const cristinaPayout = payoutFor(cristina.id);
-        const despesasFixasRestantes = custos - saraPayout - cristinaPayout;
-        const lucroSocias = recebido - despesasFixasRestantes;
+        const lucroSocias = recebido - saraPayout - cristinaPayout;
         const saraPct = recebido > 0 ? saraPayout/recebido : 0;
         const cristinaPct = recebido > 0 ? cristinaPayout/recebido : 0;
         const pctSum = saraPct + cristinaPct;
