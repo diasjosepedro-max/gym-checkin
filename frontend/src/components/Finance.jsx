@@ -367,10 +367,6 @@ export default function Finance() {
   const saraValorPrev     = lucroSociasPrev * saraQuotaPrev;
   const cristinaValorPrev = lucroSociasPrev * cristinaQuotaPrev;
 
-  // Total a que cada sócia TEM DIREITO este mês (salário + lucro − despesa fixa atribuída)
-  const saraTotalReceber     = saraPayout + saraValor - despesasFixasRestantes*0.5;
-  const cristinaTotalReceber = cristinaPayout + cristinaValor - despesasFixasRestantes*0.5;
-
   // ── QUEM RECEBEU O QUÊ (reconciliação de caixa entre sócias) ────────
   const paidClients = withVal.filter(c => isPaid(c.id));
   const saraRecebidoList     = sara ? paidClients.filter(c => getReceivedBy(c.id) === sara.id) : [];
@@ -381,9 +377,13 @@ export default function Finance() {
   });
   const saraRecebidoTotal     = saraRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
   const cristinaRecebidoTotal = cristinaRecebidoList.reduce((s,c) => s+getValue(c.id), 0);
-  // Positivo = recebeu a mais do que lhe cabe (tem de transferir à outra); negativo = recebeu a menos (a outra transfere-lhe)
-  const saraDelta     = saraRecebidoTotal - saraTotalReceber;
-  const cristinaDelta = cristinaRecebidoTotal - cristinaTotalReceber;
+  // Transferência única entre as duas (não duas em sentidos opostos): a despesa
+  // fixa fica de fora desta conta (cada uma paga a sua parte à parte, "fica como
+  // está") - o que sobra é só o salário + lucro de cada uma, que tem de bater
+  // certo com o que já recebeu fisicamente. Positivo = a Sara recebeu a mais e
+  // tem de transferir a diferença à Cristina; negativo = é a Cristina que
+  // transfere a diferença à Sara.
+  const transferSaraParaCristina = saraRecebidoTotal - (saraPayout + saraValor);
 
   let tableClients = active;
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
@@ -557,7 +557,7 @@ export default function Finance() {
                   <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Total a receber no mês</div>
                   <span style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:(payout+valor-despesasFixasRestantes*0.5)>=0?'var(--green)':'var(--red)'}}>{fmt(payout+valor-despesasFixasRestantes*0.5)}</span>
                 </div>
-                <div style={{fontSize:9,color:'var(--muted)',marginTop:2}}>Salário + divisão de lucros − despesa fixa atribuída (50%)</div>
+                <div style={{fontSize:9,color:'var(--muted)',marginTop:3}}>Salário {fmt(payout)} + Lucro {fmt(valor)} − Despesa fixa {fmt(despesasFixasRestantes*0.5)}</div>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:6}}>
                   <div style={{fontSize:9,color:'var(--muted)'}}>Previsto (se tudo for pago)</div>
                   <span style={{fontSize:12,fontWeight:600,color:'var(--accent)'}}>{fmt(payout+valorPrev-despesasFixasRestantes*0.5)}</span>
@@ -597,19 +597,16 @@ export default function Finance() {
           )}
 
           <div style={{paddingTop:14,borderTop:'1px solid var(--border)'}}>
-            <div className="input-label" style={{marginBottom:10}}>RECONCILIAÇÃO — TRANSFERÊNCIAS ENTRE SÓCIAS</div>
-            {[['Sara Mariz',saraDelta],['Cristina Machado',cristinaDelta]].map(([name,delta])=>(
-              <div key={name} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',fontSize:12,borderBottom:'1px solid var(--border)'}}>
-                <span>{name}</span>
-                {Math.abs(delta)<0.01
-                  ? <span style={{color:'var(--muted)'}}>Contas certas</span>
-                  : delta>0
-                    ? <span style={{color:'var(--red)',fontWeight:600}}>Transferir {fmt(delta)} à outra sócia</span>
-                    : <span style={{color:'var(--green)',fontWeight:600}}>Receber {fmt(Math.abs(delta))} da outra sócia</span>
-                }
-              </div>
-            ))}
-            <div style={{fontSize:10,color:'var(--muted)',marginTop:8}}>Diferença entre o que cada uma recebeu fisicamente dos clientes e o que lhe cabe (do card Divisão de Lucros acima). As despesas fixas gerais não entram nesta conta.</div>
+            <div className="input-label" style={{marginBottom:10}}>ACERTO DE CONTAS ENTRE SÓCIAS</div>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',background:'var(--card2)',borderRadius:8}}>
+              {Math.abs(transferSaraParaCristina)<0.01
+                ? <span style={{color:'var(--muted)',fontSize:13}}>Contas certas — ninguém tem de transferir nada.</span>
+                : transferSaraParaCristina>0
+                  ? <span style={{fontSize:13}}><strong>Sara</strong> transfere <strong style={{color:'var(--accent)'}}>{fmt(transferSaraParaCristina)}</strong> à <strong>Cristina</strong></span>
+                  : <span style={{fontSize:13}}><strong>Cristina</strong> transfere <strong style={{color:'var(--accent)'}}>{fmt(Math.abs(transferSaraParaCristina))}</strong> à <strong>Sara</strong></span>
+              }
+            </div>
+            <div style={{fontSize:10,color:'var(--muted)',marginTop:8}}>Compara o que cada uma recebeu fisicamente dos clientes com o seu salário + divisão de lucros (sem a despesa fixa, que cada uma trata à parte). Uma só transferência, numa só direção.</div>
           </div>
         </div>
 
