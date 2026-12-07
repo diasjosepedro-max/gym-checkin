@@ -173,6 +173,23 @@ export default function Schedule({ members, teachers, classes, reload }) {
     }
   }
 
+  async function removeClass() {
+    if (!modal) return;
+    const msg = modal.one_time_week
+      ? `Remover esta sessão avulsa "${modal.name}"?`
+      : `Remover "${modal.name}" definitivamente? Deixa de aparecer em todas as semanas.`;
+    if (!confirm(msg)) return;
+    await run(`del-${modal.id}`, async () => {
+      try {
+        await api.delete(`/classes/${modal.id}`);
+        setModal(null);
+        await reload();
+      } catch(e) {
+        alert('Erro ao remover: ' + (e.response?.data?.error || e.message));
+      }
+    });
+  }
+
   async function addToClass() {
     if (!addClientVal || !modal) return;
     const fc = financialClients.find(c => c.id === addClientVal);
@@ -336,9 +353,12 @@ export default function Schedule({ members, teachers, classes, reload }) {
                 {!editing && modal.teacher_name && <div style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)', marginTop:4 }}>👤 {modal.teacher_name}</div>}
                 {!editing && modal.one_time_week && <div style={{ fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}>📅 Sessão avulsa — só esta semana</div>}
               </div>
-              <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+              <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
                 {!editing && (
-                  <button onClick={openEdit} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--card2)', border:'1px solid var(--border)', color:'var(--muted)', fontWeight:500 }}>✎ Editar</button>
+                  <>
+                    <button onClick={openEdit} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--card2)', border:'1px solid var(--border)', color:'var(--muted)', fontWeight:500 }}>✎ Editar</button>
+                    <button disabled={isBusy(`del-${modal.id}`)} onClick={removeClass} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--red-bg)', border:'1px solid var(--red-b)', color:'var(--red)', fontWeight:500 }}>{isBusy(`del-${modal.id}`)?'…':'🗑 Remover'}</button>
+                  </>
                 )}
                 <button className="modal-close" onClick={() => { setModal(null); setEditing(false); }}>×</button>
               </div>
