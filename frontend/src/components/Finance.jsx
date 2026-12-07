@@ -178,6 +178,15 @@ export default function Finance() {
     await loadAll();
   }
 
+  // Ativar/desativar seguro num cliente já existente (ao ativar, abre logo o
+  // seletor de mês/ano para indicar quando foi pago)
+  async function toggleInsuranceFlag(c) {
+    const turningOn = !c.has_insurance;
+    if (turningOn) openInsuranceEdit(c);
+    await updateClient(c, { has_insurance: turningOn, insurance_month: turningOn ? c.insurance_month : null, insurance_year: turningOn ? c.insurance_year : null });
+    await loadAll();
+  }
+
   // Guardar valor mensal com split
   async function saveValue(cid) {
     const f = editForm;
@@ -749,6 +758,7 @@ export default function Finance() {
                             )}
                             <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
                             {c.has_pack&&<span style={{background:'#EAF3DE',color:'#3B6D11',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>PACK</span>}
+                            <button onClick={e=>{e.stopPropagation();toggleInsuranceFlag(c);}} title={c.has_insurance?'Tem seguro (clica para desativar)':'Sem seguro (clica para ativar)'} style={{background:c.has_insurance?'#E6F1FB':'transparent',color:c.has_insurance?'#185FA5':'var(--muted)',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4,border:c.has_insurance?'1px solid #185FA5':'1px dashed var(--border)',cursor:'pointer'}}>SEG</button>
                             <button onClick={e=>{e.stopPropagation();toggleInvoice(c);}} title={c.has_invoice?'Tem fatura (clica para remover)':'Sem fatura (clica para ativar)'} style={{background:c.has_invoice?'#FFF3E0':'transparent',color:c.has_invoice?'#E65100':'var(--muted)',fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4,border:c.has_invoice?'1px solid #E65100':'1px dashed var(--border)',cursor:'pointer'}}>FAT</button>
                           </div>
                           <div style={{fontSize:10,color:'var(--muted)',fontFamily:'monospace',marginTop:4}}>{c.sessions} · Total: {fmt(getValue(c.id))}</div>
