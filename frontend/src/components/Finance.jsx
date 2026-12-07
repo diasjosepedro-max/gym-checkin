@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import api from '../api';
 
@@ -50,8 +50,13 @@ export default function Finance() {
   useEffect(() => { loadAll(); }, [month, year]);
   useEffect(() => { if(view==='annual') loadAnnual(); }, [view, year]);
 
+  const hasLoadedRef = useRef(false);
+
   async function loadAll() {
-    setLoading(true);
+    // Só mostra o ecrã de "A carregar" na primeira vez - nos recarregamentos
+    // seguintes (ex: depois de gravar algo) mantém o conteúdo atual visível,
+    // em vez de o substituir e perder a posição do scroll.
+    if (!hasLoadedRef.current) setLoading(true);
     const [c,v,p,fc,t,tm] = await Promise.allSettled([
       api.get('/finance/clients'),
       api.get(`/finance/values?month=${month}&year=${year}`),
@@ -71,6 +76,7 @@ export default function Finance() {
       setLocalSessions({});
     }
     setLoading(false);
+    hasLoadedRef.current = true;
   }
 
   async function loadAnnual() {
