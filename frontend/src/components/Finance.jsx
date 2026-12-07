@@ -87,6 +87,8 @@ export default function Finance() {
   const getClientProfTotal = tid => withVal
     .filter(c => (getVal(c.id)?.monthly_professor_id || c.professor_id) === tid)
     .reduce((s,c) => s + getProfValue(c.id), 0);
+  const getClientCount = tid => withVal
+    .filter(c => (getVal(c.id)?.monthly_professor_id || c.professor_id) === tid).length;
 
   // Helper: constrói payload para PUT /finance/clients/:id
   const clientPayload = (c, overrides = {}) => ({
@@ -313,6 +315,8 @@ export default function Finance() {
   const [sara, cristina] = SOCIAS.map(name => teachers.find(t => t.name.trim().toLowerCase() === name.toLowerCase()));
   const saraPayout     = sara ? getClientProfTotal(sara.id) : 0;
   const cristinaPayout = cristina ? getClientProfTotal(cristina.id) : 0;
+  const saraClients     = sara ? getClientCount(sara.id) : 0;
+  const cristinaClients = cristina ? getClientCount(cristina.id) : 0;
   const despesasFixasRestantes = custosTotais - saraPayout - cristinaPayout;
   const lucroSocias    = received - saraPayout - cristinaPayout;
   const saraPct        = received > 0 ? saraPayout/received : 0;
@@ -480,10 +484,10 @@ export default function Finance() {
             </div>
           </div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12}}>
-            {[['Sara Mariz',sara,saraPayout,saraPct,saraQuota,saraValor,saraValorPrev],['Cristina Machado',cristina,cristinaPayout,cristinaPct,cristinaQuota,cristinaValor,cristinaValorPrev]].map(([name,t,payout,rawPct,quota,valor,valorPrev])=>(
+            {[['Sara Mariz',sara,saraPayout,saraPct,saraQuota,saraValor,saraValorPrev,saraClients],['Cristina Machado',cristina,cristinaPayout,cristinaPct,cristinaQuota,cristinaValor,cristinaValorPrev,cristinaClients]].map(([name,t,payout,rawPct,quota,valor,valorPrev,nClients])=>(
               <div key={name} style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:10,padding:'12px 14px'}}>
                 <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>
-                  {name}
+                  {name} <span style={{fontWeight:500,color:'var(--muted)',fontSize:12}}>({nClients} aluno{nClients!==1?'s':''})</span>
                   {!t&&<span style={{color:'var(--red)',fontSize:9,fontWeight:500,marginLeft:6}}>(sem professora com este nome)</span>}
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
