@@ -493,8 +493,9 @@ export default function Finance() {
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',paddingTop:8,borderTop:'2px solid var(--border2)'}}>
                   <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Total a receber no mês</div>
-                  <span style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:'var(--green)'}}>{fmt(payout+valor)}</span>
+                  <span style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:(payout+valor-despesasFixasRestantes*0.5)>=0?'var(--green)':'var(--red)'}}>{fmt(payout+valor-despesasFixasRestantes*0.5)}</span>
                 </div>
+                <div style={{fontSize:9,color:'var(--muted)',marginTop:2}}>Salário + divisão de lucros − despesa fixa atribuída (50%)</div>
               </div>
             ))}
           </div>
