@@ -323,6 +323,17 @@ export default function Finance() {
   const saraValor      = lucroSocias * saraQuota;
   const cristinaValor  = lucroSocias * cristinaQuota;
 
+  // Mesmas contas, mas usando o total previsto em vez do já recebido
+  // (projeção: "se tudo for pago este mês").
+  const lucroSociasPrev   = total - saraPayout - cristinaPayout;
+  const saraPctPrev       = total > 0 ? saraPayout/total : 0;
+  const cristinaPctPrev   = total > 0 ? cristinaPayout/total : 0;
+  const pctSumPrev        = saraPctPrev + cristinaPctPrev;
+  const saraQuotaPrev     = pctSumPrev > 0 ? saraPctPrev/pctSumPrev : 0.5;
+  const cristinaQuotaPrev = pctSumPrev > 0 ? cristinaPctPrev/pctSumPrev : 0.5;
+  const saraValorPrev     = lucroSociasPrev * saraQuotaPrev;
+  const cristinaValorPrev = lucroSociasPrev * cristinaQuotaPrev;
+
   let tableClients = active;
   if (filter==='paid')   tableClients = tableClients.filter(c=>isPaid(c.id));
   if (filter==='unpaid') tableClients = tableClients.filter(c=>!isPaid(c.id));
@@ -469,7 +480,7 @@ export default function Finance() {
             </div>
           </div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12}}>
-            {[['Sara Mariz',sara,saraPayout,saraPct,saraQuota,saraValor],['Cristina Machado',cristina,cristinaPayout,cristinaPct,cristinaQuota,cristinaValor]].map(([name,t,payout,rawPct,quota,valor])=>(
+            {[['Sara Mariz',sara,saraPayout,saraPct,saraQuota,saraValor,saraValorPrev],['Cristina Machado',cristina,cristinaPayout,cristinaPct,cristinaQuota,cristinaValor,cristinaValorPrev]].map(([name,t,payout,rawPct,quota,valor,valorPrev])=>(
               <div key={name} style={{background:'var(--card2)',border:'1px solid var(--border)',borderRadius:10,padding:'12px 14px'}}>
                 <div style={{fontWeight:700,fontSize:14,marginBottom:8}}>
                   {name}
@@ -496,6 +507,10 @@ export default function Finance() {
                   <span style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:(payout+valor-despesasFixasRestantes*0.5)>=0?'var(--green)':'var(--red)'}}>{fmt(payout+valor-despesasFixasRestantes*0.5)}</span>
                 </div>
                 <div style={{fontSize:9,color:'var(--muted)',marginTop:2}}>Salário + divisão de lucros − despesa fixa atribuída (50%)</div>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:6}}>
+                  <div style={{fontSize:9,color:'var(--muted)'}}>Previsto (se tudo for pago)</div>
+                  <span style={{fontSize:12,fontWeight:600,color:'var(--accent)'}}>{fmt(payout+valorPrev-despesasFixasRestantes*0.5)}</span>
+                </div>
               </div>
             ))}
           </div>
