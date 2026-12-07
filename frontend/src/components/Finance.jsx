@@ -350,9 +350,10 @@ export default function Finance() {
   const lucroSocias    = received - saraPayout - cristinaPayout;
   const saraPct        = received > 0 ? saraPayout/received : 0;
   const cristinaPct    = received > 0 ? cristinaPayout/received : 0;
-  const pctSum         = saraPct + cristinaPct;
-  const saraQuota      = pctSum > 0 ? saraPct/pctSum : 0.5;
-  const cristinaQuota  = pctSum > 0 ? cristinaPct/pctSum : 0.5;
+  // A divisão do lucro é sempre 50/50 entre as duas sócias (a contribuição de
+  // cada uma, acima, é só informativa - não determina a quota do lucro).
+  const saraQuota      = 0.5;
+  const cristinaQuota  = 0.5;
   const saraValor      = lucroSocias * saraQuota;
   const cristinaValor  = lucroSocias * cristinaQuota;
 
@@ -361,9 +362,8 @@ export default function Finance() {
   const lucroSociasPrev   = total - saraPayout - cristinaPayout;
   const saraPctPrev       = total > 0 ? saraPayout/total : 0;
   const cristinaPctPrev   = total > 0 ? cristinaPayout/total : 0;
-  const pctSumPrev        = saraPctPrev + cristinaPctPrev;
-  const saraQuotaPrev     = pctSumPrev > 0 ? saraPctPrev/pctSumPrev : 0.5;
-  const cristinaQuotaPrev = pctSumPrev > 0 ? cristinaPctPrev/pctSumPrev : 0.5;
+  const saraQuotaPrev     = 0.5;
+  const cristinaQuotaPrev = 0.5;
   const saraValorPrev     = lucroSociasPrev * saraQuotaPrev;
   const cristinaValorPrev = lucroSociasPrev * cristinaQuotaPrev;
 

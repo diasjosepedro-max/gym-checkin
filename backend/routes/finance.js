@@ -432,13 +432,9 @@ router.get('/annual', auth, async (req, res) => {
         const saraPayout = payoutFor(sara.id);
         const cristinaPayout = payoutFor(cristina.id);
         const lucroSocias = recebido - saraPayout - cristinaPayout;
-        const saraPct = recebido > 0 ? saraPayout/recebido : 0;
-        const cristinaPct = recebido > 0 ? cristinaPayout/recebido : 0;
-        const pctSum = saraPct + cristinaPct;
-        const saraQuota = pctSum > 0 ? saraPct/pctSum : 0.5;
-        const cristinaQuota = pctSum > 0 ? cristinaPct/pctSum : 0.5;
-        sara_valor = Math.round(lucroSocias * saraQuota * 100) / 100;
-        cristina_valor = Math.round(lucroSocias * cristinaQuota * 100) / 100;
+        // Divisão do lucro sempre 50/50 entre as duas sócias.
+        sara_valor = Math.round(lucroSocias * 0.5 * 100) / 100;
+        cristina_valor = Math.round(lucroSocias * 0.5 * 100) / 100;
       }
 
       return { month, previsto, recebido, custos, lucro: recebido-custos, sara_valor, cristina_valor };
