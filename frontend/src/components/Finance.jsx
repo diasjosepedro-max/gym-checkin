@@ -459,7 +459,7 @@ export default function Finance() {
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:14,paddingBottom:14,borderBottom:'1px solid var(--border)'}}>
             <div>
               <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Despesas fixas a dividir</div>
-              <div style={{fontSize:15,fontWeight:600}}>{fmt(despesasFixasRestantes)}</div>
+              <div style={{fontSize:15,fontWeight:600,color:'var(--red)'}}>{fmt(despesasFixasRestantes)}</div>
               <div style={{fontSize:10,color:'var(--muted)',marginTop:2}}>Todos os custos − pago à Sara − pago à Cristina</div>
             </div>
             <div>
@@ -476,10 +476,10 @@ export default function Finance() {
                   {!t&&<span style={{color:'var(--red)',fontSize:9,fontWeight:500,marginLeft:6}}>(sem professora com este nome)</span>}
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
-                  <span>Despesa fixa atribuída (50%)</span><span>{fmt(despesasFixasRestantes*0.5)}</span>
+                  <span>Despesa fixa atribuída (50%)</span><span style={{color:'var(--red)',fontWeight:600}}>{fmt(despesasFixasRestantes*0.5)}</span>
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
-                  <span>Pago a ela este mês</span><span>{fmt(payout)}</span>
+                  <span>Salário (pago a ela este mês)</span><span style={{color:'var(--green)',fontWeight:600}}>{fmt(payout)}</span>
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:3}}>
                   <span>Contribuição (pago / total recebido)</span><span>{pct(rawPct)}</span>
@@ -487,9 +487,13 @@ export default function Finance() {
                 <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginBottom:8}}>
                   <span>Quota do lucro</span><span>{pct(quota)}</span>
                 </div>
-                <div style={{paddingTop:8,borderTop:'1px dashed var(--border2)'}}>
-                  <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>A receber este mês</div>
-                  <div style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:'var(--accent)'}}>{fmt(valor)}</div>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',paddingTop:8,borderTop:'1px dashed var(--border2)',marginBottom:8}}>
+                  <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Divisão de lucros</div>
+                  <span style={{fontSize:15,fontWeight:700,color:'var(--green)'}}>{fmt(valor)}</span>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',paddingTop:8,borderTop:'2px solid var(--border2)'}}>
+                  <div style={{fontSize:9,color:'var(--muted)',textTransform:'uppercase',letterSpacing:1}}>Total a receber no mês</div>
+                  <span style={{fontSize:'clamp(18px,5vw,22px)',fontWeight:700,color:'var(--green)'}}>{fmt(payout+valor)}</span>
                 </div>
               </div>
             ))}
