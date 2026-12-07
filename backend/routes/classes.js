@@ -22,6 +22,10 @@ db.query(`
 // em vez de se repetir todas as semanas.
 db.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS one_time_week DATE`).catch(() => {});
 
+// Permite mudar o dia da aula só para uma semana (ex: arrastar no calendário
+// escolhendo "só esta semana"), sem alterar a aula permanente.
+db.query(`ALTER TABLE class_week_overrides ADD COLUMN IF NOT EXISTS day INTEGER`).catch(() => {});
+
 function getWeekMonday(d = new Date()) {
   const day = d.getDay() || 7;
   const monday = new Date(d);
@@ -143,14 +147,14 @@ router.post('/:id/set-financial-members', async (req, res) => {
 // POST override semanal de aula
 router.post('/:id/override', async (req, res) => {
   try {
-    const { week_date, name, time, duration, color, teacher_id } = req.body;
+    const { week_date, name, time, duration, color, teacher_id, day } = req.body;
     const { rows } = await db.query(`
-      INSERT INTO class_week_overrides (class_id, week_date, name, time, duration, color, teacher_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      INSERT INTO class_week_overrides (class_id, week_date, name, time, duration, color, teacher_id, day)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
       ON CONFLICT (class_id, week_date) DO UPDATE SET
-        name=$3, time=$4, duration=$5, color=$6, teacher_id=$7
+        name=$3, time=$4, duration=$5, color=$6, teacher_id=$7, day=COALESCE($8,class_week_overrides.day)
       RETURNING *`,
-      [req.params.id, week_date, name, time, duration, color, teacher_id || null]
+      [req.params.id, week_date, name, time, duration, color, teacher_id || null, day ?? null]
     );
     res.json(rows[0]);
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }

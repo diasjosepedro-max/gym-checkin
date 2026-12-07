@@ -51,6 +51,12 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const [newForm, setNewForm] = useState({ name:'', time:'08:00', duration:60, teacher_id:'', color:PALETTE[0], sporadic:true, members:[] });
   const [newAddClientVal, setNewAddClientVal] = useState('');
   const scale = rowPx / 60; // px por minuto, derivado da altura de linha medida
+  // Arrastar uma aula para outro dia/hora
+  const gridRef = useRef(null);
+  const [drag, setDrag] = useState(null); // { cls, pointerId, dragging, startX, startY, dayIdx, time }
+  const [moveChoice, setMoveChoice] = useState(null); // { cls, dayIdx, time }
+  const justDraggedRef = useRef(false);
+  const DRAG_THRESHOLD = 6;
   const isBusy = k => busy.has(k);
   const run = async (key, fn) => {
     if (busy.has(key)) return;
@@ -103,7 +109,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const effectiveClasses = classes.map(c => {
     const ov = overrides.find(o => o.class_id === c.id);
     if (!ov) return c;
-    return { ...c, name: ov.name ?? c.name, time: ov.time ?? c.time, duration: ov.duration ?? c.duration, color: ov.color ?? c.color, teacher_id: ov.teacher_id ?? c.teacher_id, teacher_name: ov.teacher_name ?? c.teacher_name };
+    return { ...c, day: ov.day ?? c.day, name: ov.name ?? c.name, time: ov.time ?? c.time, duration: ov.duration ?? c.duration, color: ov.color ?? c.color, teacher_id: ov.teacher_id ?? c.teacher_id, teacher_name: ov.teacher_name ?? c.teacher_name };
   });
 
   async function loadFinancialClients() {
@@ -244,6 +250,75 @@ export default function Schedule({ members, teachers, classes, reload }) {
     setNewSlot({ day: dayIdx });
   }
 
+  // Converte uma posição de ponteiro (coordenadas do ecrã) em dia+hora do quadro
+  function pointToDayTime(clientX, clientY) {
+    const rect = gridRef.current.getBoundingClientRect();
+    const colWidth = (rect.width - TW) / 7;
+    let dayIdx = Math.floor((clientX - rect.left - TW) / colWidth);
+    dayIdx = Math.max(0, Math.min(6, dayIdx));
+    let mins = S*60 + (clientY - rect.top - HEADER_H) / scale;
+    mins = Math.max(S*60, Math.min(E*60-15, Math.round(mins/15)*15));
+    const time = `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    return { dayIdx, time };
+  }
+
+  function handleClassPointerDown(e, cls) {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ cls, pointerId: e.pointerId, dragging:false, startX:e.clientX, startY:e.clientY, dayIdx:cls.day, time:cls.time });
+  }
+
+  function handleClassPointerMove(e) {
+    setDrag(d => {
+      if (!d || e.pointerId !== d.pointerId) return d;
+      const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+      if (!d.dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return d;
+      const { dayIdx, time } = pointToDayTime(e.clientX, e.clientY);
+      return { ...d, dragging:true, dayIdx, time };
+    });
+  }
+
+  function handleClassPointerUp(e) {
+    setDrag(d => {
+      if (!d || e.pointerId !== d.pointerId) return null;
+      if (d.dragging) {
+        justDraggedRef.current = true;
+        if (d.dayIdx !== d.cls.day || d.time !== d.cls.time) {
+          if (d.cls.one_time_week) {
+            moveClass(d.cls, d.dayIdx, d.time, true);
+          } else {
+            setMoveChoice({ cls: d.cls, dayIdx: d.dayIdx, time: d.time });
+          }
+        }
+      }
+      return null;
+    });
+  }
+
+  // Move uma aula para outro dia/hora. direct=true altera a aula permanente;
+  // direct=false cria um override só para a semana atual (ou move uma aula
+  // avulsa, que já é só desta semana por natureza).
+  async function moveClass(cls, newDay, newTime, direct) {
+    try {
+      if (direct) {
+        await api.put(`/classes/${cls.id}`, {
+          name: cls.name, day: newDay, time: newTime, duration: cls.duration,
+          teacher_id: cls.teacher_id || null, color: cls.color,
+          allowed_members: (cls.allowed_members || []).map(m => m.id),
+        });
+        await reload();
+      } else {
+        await api.post(`/classes/${cls.id}/override`, {
+          week_date: getWeekMonday(), day: newDay, time: newTime,
+          name: cls.name, duration: cls.duration, color: cls.color, teacher_id: cls.teacher_id || null,
+        });
+        await loadOverrides();
+      }
+    } catch(e) {
+      alert('Erro ao mover: ' + (e.response?.data?.error || e.message));
+    }
+  }
+
   function addNewSlotMember() {
     if (!newAddClientVal) return;
     const fc = financialClients.find(c => c.id === newAddClientVal);
@@ -279,7 +354,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
       </div>
 
       <div className="sch-scroll" ref={scrollRef} style={boxH ? { height:boxH, overflow:'hidden' } : undefined}>
-        <div className="sch-grid" style={{ gridTemplateColumns: `${TW}px repeat(7,1fr)`, gridTemplateRows: `${HEADER_H}px repeat(${E-S},${rowPx}px)`, height:'100%' }}>
+        <div ref={gridRef} className="sch-grid" style={{ gridTemplateColumns: `${TW}px repeat(7,1fr)`, gridTemplateRows: `${HEADER_H}px repeat(${E-S},${rowPx}px)`, height:'100%' }}>
 
           <div style={{ gridColumn:1, gridRow:1, position:'sticky', top:0, left:0, zIndex:30, background:'var(--card)', borderRight:'1px solid var(--border)', borderBottom:'2px solid var(--border2)' }}/>
 
@@ -315,6 +390,16 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   </>
                 )}
 
+                {drag?.dragging && drag.dayIdx === dayIdx && (() => {
+                  const top = (toMins(drag.time) - S*60) * scale;
+                  const h = Math.max(drag.cls.duration * scale, 20);
+                  return (
+                    <div style={{ position:'absolute', top:top+1, left:2, right:2, height:h-2, background:`${drag.cls.color||'#85a800'}33`, border:`2px dashed ${drag.cls.color||'#85a800'}`, borderRadius:6, zIndex:8, pointerEvents:'none' }}>
+                      <div style={{ fontSize:9, fontWeight:700, padding:'3px 5px', color:drag.cls.color||'#85a800' }}>{drag.time}</div>
+                    </div>
+                  );
+                })()}
+
                 {positionClasses(dayCls).map(({ cls, lp, wp }) => {
                   const top  = (toMins(cls.time) - S*60) * scale;
                   const h    = Math.max(cls.duration * scale, 20);
@@ -322,9 +407,16 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   const color = cls.color || '#85a800';
                   const compact = h < 46;
                   const hasOverride = overrides.some(o => o.class_id === cls.id);
+                  const isDraggingThis = drag?.dragging && drag.cls.id === cls.id;
 
                   return (
-                    <div key={cls.id} onClick={e=>{e.stopPropagation();openModal(cls);}} style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'pointer', overflow:'hidden', padding: compact ? '2px 4px' : '5px 7px', touchAction:'manipulation' }}>
+                    <div key={cls.id}
+                      onClick={e=>{ e.stopPropagation(); if (justDraggedRef.current) { justDraggedRef.current = false; return; } openModal(cls); }}
+                      onPointerDown={e=>handleClassPointerDown(e, cls)}
+                      onPointerMove={handleClassPointerMove}
+                      onPointerUp={handleClassPointerUp}
+                      onPointerCancel={handleClassPointerUp}
+                      style={{ position:'absolute', top:top+1, left:`calc(${lp}% + 2px)`, width:`calc(${wp}% - 4px)`, height:h-2, background:`${color}1c`, border:`1px solid ${color}55`, borderLeft:`3px solid ${color}`, borderRadius:6, cursor:'grab', overflow:'hidden', padding: compact ? '2px 4px' : '5px 7px', touchAction:'none', opacity:isDraggingThis?0.35:1 }}>
                       <div style={{ fontWeight:700, fontSize:compact?10:12, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {cls.name.toUpperCase()}
                         {hasOverride && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>~</span>}
@@ -547,6 +639,28 @@ export default function Schedule({ members, teachers, classes, reload }) {
             <div style={{ display:'flex', gap:8 }}>
               <button disabled={isBusy('create-slot')||!newForm.name.trim()} className="green-btn" onClick={()=>run('create-slot',createNewSlot)}>{isBusy('create-slot')?'…':'CRIAR'}</button>
               <button onClick={() => setNewSlot(null)} style={{ background:'none', border:'1px solid var(--border)', color:'var(--muted)', borderRadius:8, padding:'6px 14px', fontSize:11, cursor:'pointer' }}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmação ao arrastar uma aula permanente */}
+      {moveChoice && (
+        <div className="modal-overlay" onClick={() => setMoveChoice(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:360 }}>
+            <div className="modal-handle"/>
+            <div className="modal-title" style={{ marginBottom:12, fontSize:18 }}>MOVER AULA</div>
+            <div style={{ fontSize:13, marginBottom:18, color:'var(--text)' }}>
+              Mover <strong>{moveChoice.cls.name}</strong> para <strong>{DAYS[moveChoice.dayIdx]}</strong> às <strong>{moveChoice.time}</strong>?
+            </div>
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+              <button onClick={()=>{ moveClass(moveChoice.cls, moveChoice.dayIdx, moveChoice.time, false); setMoveChoice(null); }} style={{ background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', borderRadius:10, padding:'10px 16px', fontSize:13, fontWeight:700, cursor:'pointer' }}>
+                SÓ ESTA SEMANA
+              </button>
+              <button onClick={()=>{ moveClass(moveChoice.cls, moveChoice.dayIdx, moveChoice.time, true); setMoveChoice(null); }} className="green-btn">
+                PARA SEMPRE
+              </button>
+              <button onClick={() => setMoveChoice(null)} style={{ background:'none', border:'1px solid var(--border)', color:'var(--muted)', borderRadius:8, padding:'8px 14px', fontSize:12, cursor:'pointer' }}>Cancelar</button>
             </div>
           </div>
         </div>
