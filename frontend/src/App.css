@@ -341,3 +341,6 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-s
   .nav button{flex:1;padding:6px 2px;font-size:9px;letter-spacing:.5px}
   .nav-logout{font-size:9px!important}
 }
+
+/* ── TOAST ── */
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}

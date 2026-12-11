@@ -6,6 +6,7 @@ import Finance    from './components/Finance';
 import Trainings  from './components/Trainings';
 import { getMembers, getTeachers, getClasses } from './api';
 import api      from './api';
+import { ConfirmHost, ToastHost } from './feedback';
 import './App.css';
 
 export default function App() {
@@ -98,6 +99,9 @@ export default function App() {
         {view === 'trainings' && <Trainings/>}
         {view === 'admin'     && <Admin    {...shared}/>}
       </main>
+
+      <ConfirmHost/>
+      <ToastHost/>
     </div>
   );
 }

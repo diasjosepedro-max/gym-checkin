@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { Calendar, Repeat, Trash2, User, Pencil } from 'lucide-react';
 import api from '../api';
+import { toast, confirmDialog } from '../feedback';
 
 const DAYS   = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const DSHORT = ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
@@ -183,8 +185,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
       }
       setEditing(false);
       setModal(null);
+      toast('Aula atualizada!');
     } catch(e) {
-      alert('Erro ao guardar: ' + (e.response?.data?.error || e.message));
+      toast('Erro ao guardar: ' + (e.response?.data?.error || e.message), 'error');
     }
   }
 
@@ -193,14 +196,15 @@ export default function Schedule({ members, teachers, classes, reload }) {
     const msg = modal.one_time_week
       ? `Remover esta sessão avulsa "${modal.name}"?`
       : `Remover "${modal.name}" definitivamente? Deixa de aparecer em todas as semanas.`;
-    if (!confirm(msg)) return;
+    if (!await confirmDialog(msg, { title:'Remover aula', danger:true, confirmLabel:'Remover' })) return;
     await run(`del-${modal.id}`, async () => {
       try {
         await api.delete(`/classes/${modal.id}`);
         setModal(null);
         await reload();
+        toast('Aula removida.');
       } catch(e) {
-        alert('Erro ao remover: ' + (e.response?.data?.error || e.message));
+        toast('Erro ao remover: ' + (e.response?.data?.error || e.message), 'error');
       }
     });
   }
@@ -212,7 +216,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
     const msg = turningPermanent
       ? `Tornar "${modal.name}" permanente? Passa a repetir-se todas as semanas a partir de agora.`
       : `Tornar "${modal.name}" avulsa? Deixa de se repetir - só continua a existir nesta semana.`;
-    if (!confirm(msg)) return;
+    if (!await confirmDialog(msg, { title:'Mudar tipo de aula' })) return;
     await run(`type-${modal.id}`, async () => {
       try {
         await api.put(`/classes/${modal.id}`, {
@@ -223,8 +227,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
         });
         setModal(null);
         await reload();
+        toast(turningPermanent ? 'Agora é permanente!' : 'Agora é avulsa!');
       } catch(e) {
-        alert('Erro ao mudar: ' + (e.response?.data?.error || e.message));
+        toast('Erro ao mudar: ' + (e.response?.data?.error || e.message), 'error');
       }
     });
   }
@@ -347,8 +352,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
         });
         await loadOverrides();
       }
+      toast('Aula movida!');
     } catch(e) {
-      alert('Erro ao mover: ' + (e.response?.data?.error || e.message));
+      toast('Erro ao mover: ' + (e.response?.data?.error || e.message), 'error');
     }
   }
 
@@ -374,8 +380,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
       }
       setNewSlot(null);
       await reload();
+      toast('Sessão criada!');
     } catch(e) {
-      alert('Erro ao criar: ' + (e.response?.data?.error || e.message));
+      toast('Erro ao criar: ' + (e.response?.data?.error || e.message), 'error');
     }
   }
 
@@ -453,7 +460,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
                       <div style={{ fontWeight:700, fontSize:compact?10:12, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {cls.name.toUpperCase()}
                         {hasOverride && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>~</span>}
-                        {cls.one_time_week && <span style={{ fontSize:8, marginLeft:3, opacity:.7 }}>📅</span>}
+                        {cls.one_time_week && <Calendar size={8} style={{ marginLeft:3, opacity:.7, verticalAlign:-1 }}/>}
                       </div>
                       <div style={{ fontFamily:'monospace', fontSize:compact?8:9, color, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{cls.time}</div>
                       {h >= 54 && total > 0 && <div style={{ fontFamily:'monospace', fontSize:8, color:'var(--muted)', marginTop:3 }}>{total} cliente{total !== 1 ? 's' : ''}</div>}
@@ -475,15 +482,18 @@ export default function Schedule({ members, teachers, classes, reload }) {
               <div>
                 <div className="modal-title">{editing ? 'EDITAR AULA' : modal.name.toUpperCase()}</div>
                 {!editing && <div style={{ fontFamily:'monospace', fontSize:12, color: modal.color }}>{DAYS[modal.day]} · {modal.time} · {modal.duration}min</div>}
-                {!editing && modal.teacher_name && <div style={{ fontFamily:'monospace', fontSize:11, color:'var(--muted)', marginTop:4 }}>👤 {modal.teacher_name}</div>}
-                {!editing && modal.one_time_week && <div style={{ fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}>📅 Sessão avulsa — só esta semana</div>}
+                {!editing && modal.teacher_name && <div style={{ display:'flex', alignItems:'center', gap:5, fontFamily:'monospace', fontSize:11, color:'var(--muted)', marginTop:4 }}><User size={11}/> {modal.teacher_name}</div>}
+                {!editing && modal.one_time_week && <div style={{ display:'flex', alignItems:'center', gap:5, fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}><Calendar size={11}/> Sessão avulsa — só esta semana</div>}
               </div>
               <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
                 {!editing && (
                   <>
-                    <button onClick={openEdit} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--card2)', border:'1px solid var(--border)', color:'var(--muted)', fontWeight:500 }}>✎ Editar</button>
-                    <button disabled={isBusy(`type-${modal.id}`)} onClick={toggleClassType} title={modal.one_time_week ? 'Tornar permanente (repete todas as semanas)' : 'Tornar avulsa (só esta semana)'} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', fontWeight:500 }}>{isBusy(`type-${modal.id}`)?'…':modal.one_time_week?'🔁 Tornar permanente':'📅 Tornar avulsa'}</button>
-                    <button disabled={isBusy(`del-${modal.id}`)} onClick={removeClass} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--red-bg)', border:'1px solid var(--red-b)', color:'var(--red)', fontWeight:500 }}>{isBusy(`del-${modal.id}`)?'…':'🗑 Remover'}</button>
+                    <button onClick={openEdit} style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--card2)', border:'1px solid var(--border)', color:'var(--muted)', fontWeight:500 }}><Pencil size={12}/> Editar</button>
+                    <button disabled={isBusy(`type-${modal.id}`)} onClick={toggleClassType} title={modal.one_time_week ? 'Tornar permanente (repete todas as semanas)' : 'Tornar avulsa (só esta semana)'} style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', fontWeight:500 }}>
+                      {isBusy(`type-${modal.id}`) ? '…' : (modal.one_time_week ? <Repeat size={12}/> : <Calendar size={12}/>)}
+                      {modal.one_time_week ? 'Tornar permanente' : 'Tornar avulsa'}
+                    </button>
+                    <button disabled={isBusy(`del-${modal.id}`)} onClick={removeClass} style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--red-bg)', border:'1px solid var(--red-b)', color:'var(--red)', fontWeight:500 }}>{isBusy(`del-${modal.id}`) ? '…' : <Trash2 size={12}/>} Remover</button>
                   </>
                 )}
                 <button className="modal-close" onClick={() => { setModal(null); setEditing(false); }}>×</button>

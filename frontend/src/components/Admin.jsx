@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createMember, updateMember, deleteMember, createTeacher, deleteTeacher, createClass, deleteClass } from '../api';
 import api from '../api';
+import { Pencil } from 'lucide-react';
 
 const DAYS    = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const PALETTE = ['#C49A2A','#e74c3c','#1abc9c','#f39c12','#8e44ad','#e67e22','#16a085','#e91e63','#2980b9','#d35400','#27ae60','#f1c40f'];
@@ -408,9 +409,9 @@ export default function Admin({ members, teachers, classes, reload }) {
                     <div style={{fontWeight:700,fontSize:17}}>{m.name}</div>
                     <button
                       onClick={()=>startEditMember(m)}
-                      style={{background:'none',border:'none',cursor:'pointer',color:'var(--muted)',fontSize:13,padding:'2px 4px',lineHeight:1}}
+                      style={{display:'inline-flex',background:'none',border:'none',cursor:'pointer',color:'var(--muted)',padding:'2px 4px',lineHeight:1}}
                       title="Editar nome"
-                    >✎</button>
+                    ><Pencil size={13}/></button>
                   </div>
                 )}
                 <div style={{fontFamily:'monospace',fontSize:10,color:'var(--muted)',marginTop:2}}>

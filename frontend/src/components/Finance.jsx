@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { Shield, AlertTriangle, Download, RotateCcw, Pencil, PartyPopper } from 'lucide-react';
 import api from '../api';
+import { toast, confirmDialog } from '../feedback';
 
 const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const fmt = v => !v && v!==0 ? '—' : v===0 ? '0 €' : (Math.round(v*10)/10)%1===0 ? Math.round(v)+' €' : (Math.round(v*10)/10).toFixed(1)+' €';
@@ -218,27 +220,29 @@ export default function Finance() {
 
   // Copy previous month
   async function copyMonth() {
-    if (!confirm(`Copiar valores do mês anterior para ${month}?`)) return;
+    if (!await confirmDialog(`Copiar valores do mês anterior para ${month}?`, { title:'Copiar mês' })) return;
     await api.post('/finance/values/copy-month',{month,year});
     await loadAll();
+    toast('Valores copiados!');
   }
 
   async function resetMonth() {
-    if (!confirm(`Limpar pagamentos de ${month}?`)) return;
+    if (!await confirmDialog(`Limpar pagamentos de ${month}?`, { title:'Limpar mês', danger:true, confirmLabel:'Limpar' })) return;
     await api.delete('/finance/payments/reset',{data:{month,year}});
     await loadAll();
+    toast('Pagamentos limpos.');
   }
 
   // Novo cliente financeiro
   async function deactivateClient(c) {
-    if (!confirm(`Desativar "${c.name}"?\nO cliente não será copiado para o mês seguinte. Os meses até ${month} continuam a contar no relatório anual. Pode ser reativado a qualquer momento.`)) return;
-    try { await updateClient(c, { active: false, deactivated_month: month, deactivated_year: year }); await loadAll(); }
-    catch(e) { alert('Erro: ' + (e.response?.data?.error || e.message)); }
+    if (!await confirmDialog(`Desativar "${c.name}"?\nO cliente não será copiado para o mês seguinte. Os meses até ${month} continuam a contar no relatório anual. Pode ser reativado a qualquer momento.`, { title:'Desativar cliente', danger:true, confirmLabel:'Desativar' })) return;
+    try { await updateClient(c, { active: false, deactivated_month: month, deactivated_year: year }); await loadAll(); toast(`${c.name} desativado(a).`); }
+    catch(e) { toast('Erro: ' + (e.response?.data?.error || e.message), 'error'); }
   }
 
   async function reactivateClient(c) {
-    try { await updateClient(c, { active: true }); await loadAll(); }
-    catch(e) { alert('Erro: ' + (e.response?.data?.error || e.message)); }
+    try { await updateClient(c, { active: true }); await loadAll(); toast(`${c.name} reativado(a)!`); }
+    catch(e) { toast('Erro: ' + (e.response?.data?.error || e.message), 'error'); }
   }
 
   async function addClient() {
@@ -268,8 +272,9 @@ export default function Finance() {
       setNewClient({ name:'', type:'PT', sessions:'1x', standard_value:'', value_to_professor:'', professor_id:'', has_pack:false, has_insurance:false, has_invoice:false, insurance_month:MONTHS[new Date().getMonth()], insurance_year:new Date().getFullYear() });
       setShowNewClient(false);
       await loadAll();
+      toast('Cliente criado!');
     } catch(e) {
-      alert('Erro ao guardar: ' + (e.response?.data?.error || e.message));
+      toast('Erro ao guardar: ' + (e.response?.data?.error || e.message), 'error');
     }
   }
 
@@ -279,6 +284,7 @@ export default function Finance() {
     await api.post('/finance/costs',{month,year,label:newCost.label,value:Number(newCost.value),type:newCost.type,expense_date:newCost.expense_date||null});
     setNewCost({label:'',value:'',type:'regular',expense_date:''});
     await loadAll();
+    toast('Despesa adicionada!');
   }
 
   async function saveMonthTotal(teacher_id, session_count, is_expense) {
@@ -292,7 +298,7 @@ export default function Finance() {
       await loadAll();
     } catch(e) {
       await loadAll();
-      alert('Erro ao guardar: ' + (e.response?.data?.error || e.message));
+      toast('Erro ao guardar: ' + (e.response?.data?.error || e.message), 'error');
     }
   }
   async function saveSessionValue(tid,val) {
@@ -410,7 +416,7 @@ export default function Finance() {
     <div>
       <div className="sec-title">
         <span>FINANCEIRO</span>
-        <button onClick={exportExcel} style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,letterSpacing:1,textTransform:'uppercase',background:'var(--text)',color:'#fff',padding:'5px 14px',borderRadius:8,fontSize:11,border:'none',cursor:'pointer'}}>⬇ Excel</button>
+        <button onClick={exportExcel} style={{display:'inline-flex',alignItems:'center',gap:5,fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,letterSpacing:1,textTransform:'uppercase',background:'var(--text)',color:'#fff',padding:'5px 14px',borderRadius:8,fontSize:11,border:'none',cursor:'pointer'}}><Download size={13}/> Excel</button>
       </div>
 
       {/* View toggle + ano */}
@@ -594,8 +600,9 @@ export default function Finance() {
           </div>
 
           {semIndicacaoList.length>0 && (
-            <div style={{fontSize:11,color:'var(--muted)',marginBottom:14,padding:'8px 12px',background:'var(--card2)',borderRadius:8}}>
-              ⚠ {semIndicacaoList.length} pagamento{semIndicacaoList.length!==1?'s':''} sem indicação de quem recebeu ({semIndicacaoList.map(c=>c.name).join(', ')}) — não entra{semIndicacaoList.length!==1?'m':''} na reconciliação abaixo.
+            <div style={{display:'flex',alignItems:'flex-start',gap:6,fontSize:11,color:'var(--muted)',marginBottom:14,padding:'8px 12px',background:'var(--card2)',borderRadius:8}}>
+              <AlertTriangle size={13} style={{flexShrink:0,marginTop:1}}/>
+              <span>{semIndicacaoList.length} pagamento{semIndicacaoList.length!==1?'s':''} sem indicação de quem recebeu ({semIndicacaoList.map(c=>c.name).join(', ')}) — não entra{semIndicacaoList.length!==1?'m':''} na reconciliação abaixo.</span>
             </div>
           )}
 
@@ -630,7 +637,7 @@ export default function Finance() {
               <button key={m} onClick={()=>setMonth(m)} style={{background:m===month?'var(--accent-bg)':'var(--card)',border:m===month?'1px solid var(--accent)':'1px solid var(--border)',color:m===month?'var(--accent)':'var(--muted)',fontSize:11,padding:'4px 11px',borderRadius:20,cursor:'pointer',fontWeight:m===month?700:400}}>{m}</button>
             ))}
           </div>
-          <button onClick={copyMonth} style={{background:'var(--accent-bg)',border:'1px solid var(--accent)',color:'var(--accent)',fontSize:11,padding:'4px 11px',borderRadius:16,cursor:'pointer',fontWeight:600}}>↩ Copiar mês anterior</button>
+          <button onClick={copyMonth} style={{display:'inline-flex',alignItems:'center',gap:5,background:'var(--accent-bg)',border:'1px solid var(--accent)',color:'var(--accent)',fontSize:11,padding:'4px 11px',borderRadius:16,cursor:'pointer',fontWeight:600}}><RotateCcw size={12}/> Copiar mês anterior</button>
           <button onClick={resetMonth} style={{background:'none',border:'1px solid var(--border)',color:'var(--muted)',fontSize:11,padding:'4px 11px',borderRadius:16,cursor:'pointer'}}>Limpar mês</button>
         </div>
 
@@ -763,7 +770,7 @@ export default function Finance() {
                             ) : (
                               <span style={{display:'flex',alignItems:'center',gap:4}}>
                                 <span style={{fontWeight:700,fontSize:'clamp(13px,3.5vw,15px)'}}>{c.name}</span>
-                                <button onClick={()=>{setEditingName(c.id);setEditNameVal(c.name);}} style={{background:'none',border:'none',cursor:'pointer',color:'var(--muted)',fontSize:13,padding:'2px 4px',lineHeight:1}} title="Editar nome">✎</button>
+                                <button onClick={()=>{setEditingName(c.id);setEditNameVal(c.name);}} style={{display:'inline-flex',background:'none',border:'none',cursor:'pointer',color:'var(--muted)',padding:'2px 4px',lineHeight:1}} title="Editar nome"><Pencil size={12}/></button>
                               </span>
                             )}
                             <span style={{background:tag.bg,color:tag.c,fontSize:9,fontWeight:500,padding:'1px 5px',borderRadius:4}}>{c.type}</span>
@@ -785,14 +792,14 @@ export default function Finance() {
                             ) : (() => {
                               const status = insuranceStatus(c);
                               const st = INSURANCE_STYLE[status];
-                              const icon = status==='expired' ? '⚠' : status==='soon' ? '!' : '🛡';
+                              const Icon = status==='expired' || status==='soon' ? AlertTriangle : Shield;
                               const text = status==='none'
                                 ? 'Seguro — sem data, toca para indicar'
                                 : `Seguro: ${c.insurance_month} ${c.insurance_year}` + (status==='expired' ? ' · VENCIDO, renovar!' : status==='soon' ? ' · a renovar em breve' : '');
                               return (
                                 <button onClick={e=>{e.stopPropagation();openInsuranceEdit(c);}}
                                   style={{marginTop:8,display:'flex',alignItems:'center',gap:7,width:'100%',textAlign:'left',background:st.bg,color:st.c,fontSize:12,fontWeight:600,padding:'9px 12px',borderRadius:8,border:st.border,cursor:'pointer'}}>
-                                  <span>{icon}</span><span>{text}</span>
+                                  <Icon size={14} style={{flexShrink:0}}/><span>{text}</span>
                                 </button>
                               );
                             })()
@@ -1052,8 +1059,9 @@ export default function Finance() {
         {tab==='alerts' && (
           <div>
             {totalAlerts===0 ? (
-              <div style={{textAlign:'center',padding:'40px 20px',color:'var(--muted)',fontSize:13}}>
-                🎉 Tudo em dia — sem pagamentos em falta nem seguros a renovar.
+              <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'40px 20px',color:'var(--muted)',fontSize:13}}>
+                <PartyPopper size={28} style={{color:'var(--accent)'}}/>
+                Tudo em dia — sem pagamentos em falta nem seguros a renovar.
               </div>
             ) : (<>
               <div style={{marginBottom:20}}>
