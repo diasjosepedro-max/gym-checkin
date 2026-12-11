@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import * as XLSX from 'xlsx';
 import api from '../api';
 
 const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -301,8 +300,10 @@ export default function Finance() {
     setEditSessVal({}); await loadAll();
   }
 
-  // Excel
-  function exportExcel() {
+  // Excel — carregado só quando se exporta (biblioteca grande, não vale a pena
+  // ir no carregamento inicial da app para quem nunca clica em exportar)
+  async function exportExcel() {
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     const rows = clients.filter(c=>c.active&&getValue(c.id)>0).map(c=>({
       Cliente:c.name, Tipo:c.type, Pack:c.has_pack?'Sim':'Não', Seguro:c.has_insurance?'Sim':'Não',

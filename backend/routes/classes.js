@@ -59,14 +59,21 @@ router.get('/', async (req, res) => {
       ORDER BY c.day, c.time
     `, [week]);
 
-    // Busca membros permitidos para cada aula
-    for (const cls of classes) {
-      const { rows } = await db.query(
-        `SELECT m.id, m.name FROM class_members cm
+    // Busca os membros de todas as aulas numa só query (em vez de uma por aula)
+    const classIds = classes.map(c => c.id);
+    const membersByClass = {};
+    if (classIds.length) {
+      const { rows: memberRows } = await db.query(
+        `SELECT cm.class_id, m.id, m.name FROM class_members cm
          JOIN members m ON cm.member_id = m.id
-         WHERE cm.class_id = $1`, [cls.id]
+         WHERE cm.class_id = ANY($1::uuid[])`, [classIds]
       );
-      cls.allowed_members = rows;
+      for (const row of memberRows) {
+        (membersByClass[row.class_id] ??= []).push({ id: row.id, name: row.name });
+      }
+    }
+    for (const cls of classes) {
+      cls.allowed_members = membersByClass[cls.id] || [];
     }
 
     res.json(classes);
