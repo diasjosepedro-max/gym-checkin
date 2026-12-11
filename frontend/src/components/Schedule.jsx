@@ -81,13 +81,22 @@ export default function Schedule({ members, teachers, classes, reload }) {
       setBoxH(available);
       setRowPx(Math.max(MIN_PX, Math.floor((available - HEADER_H) / (E - S))));
     }
+    // Agrupa chamadas repetidas de "resize" (que podem disparar dezenas de
+    // vezes por segundo ao arrastar o canto da janela) para no máximo uma
+    // vez por frame, em vez de recalcular o layout a cada pixel.
+    let rafId = null;
+    function onResize() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => { rafId = null; recompute(); });
+    }
     recompute();
-    window.addEventListener('resize', recompute);
-    window.addEventListener('orientationchange', recompute);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
     document.fonts?.ready?.then(recompute).catch(() => {});
     return () => {
-      window.removeEventListener('resize', recompute);
-      window.removeEventListener('orientationchange', recompute);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
