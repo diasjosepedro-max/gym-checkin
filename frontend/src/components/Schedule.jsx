@@ -196,6 +196,30 @@ export default function Schedule({ members, teachers, classes, reload }) {
     });
   }
 
+  // Troca entre aula permanente e sessão avulsa (sem mexer em mais nada)
+  async function toggleClassType() {
+    if (!modal) return;
+    const turningPermanent = !!modal.one_time_week;
+    const msg = turningPermanent
+      ? `Tornar "${modal.name}" permanente? Passa a repetir-se todas as semanas a partir de agora.`
+      : `Tornar "${modal.name}" avulsa? Deixa de se repetir - só continua a existir nesta semana.`;
+    if (!confirm(msg)) return;
+    await run(`type-${modal.id}`, async () => {
+      try {
+        await api.put(`/classes/${modal.id}`, {
+          name: modal.name, day: modal.day, time: modal.time, duration: modal.duration,
+          teacher_id: modal.teacher_id || null, color: modal.color,
+          allowed_members: (modal.allowed_members || []).map(m => m.id),
+          one_time_week: turningPermanent ? null : getWeekMonday(),
+        });
+        setModal(null);
+        await reload();
+      } catch(e) {
+        alert('Erro ao mudar: ' + (e.response?.data?.error || e.message));
+      }
+    });
+  }
+
   async function addToClass() {
     if (!addClientVal || !modal) return;
     const fc = financialClients.find(c => c.id === addClientVal);
@@ -449,6 +473,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
                 {!editing && (
                   <>
                     <button onClick={openEdit} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--card2)', border:'1px solid var(--border)', color:'var(--muted)', fontWeight:500 }}>✎ Editar</button>
+                    <button disabled={isBusy(`type-${modal.id}`)} onClick={toggleClassType} title={modal.one_time_week ? 'Tornar permanente (repete todas as semanas)' : 'Tornar avulsa (só esta semana)'} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)', fontWeight:500 }}>{isBusy(`type-${modal.id}`)?'…':modal.one_time_week?'🔁 Tornar permanente':'📅 Tornar avulsa'}</button>
                     <button disabled={isBusy(`del-${modal.id}`)} onClick={removeClass} style={{ fontSize:11, padding:'5px 12px', borderRadius:6, cursor:'pointer', background:'var(--red-bg)', border:'1px solid var(--red-b)', color:'var(--red)', fontWeight:500 }}>{isBusy(`del-${modal.id}`)?'…':'🗑 Remover'}</button>
                   </>
                 )}

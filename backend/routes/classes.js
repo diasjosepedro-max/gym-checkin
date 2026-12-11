@@ -100,11 +100,15 @@ router.post('/', async (req, res) => {
 // PUT atualizar aula
 router.put('/:id', async (req, res) => {
   try {
-    const { name, day, time, duration, teacher_id, color, allowed_members } = req.body;
+    const { name, day, time, duration, teacher_id, color, allowed_members, one_time_week } = req.body;
+    // one_time_week so muda se vier explicito no pedido (null = tornar
+    // permanente, uma data = tornar avulsa); se nao vier, mantem o que ja tinha.
+    const { rows: cur } = await db.query('SELECT one_time_week FROM classes WHERE id=$1', [req.params.id]);
+    const finalOneTimeWeek = ('one_time_week' in req.body) ? (one_time_week || null) : (cur[0]?.one_time_week || null);
     const { rows } = await db.query(
       `UPDATE classes SET name=$1, day=$2, time=$3, duration=$4,
-       teacher_id=$5, color=$6 WHERE id=$7 RETURNING *`,
-      [name, day, time, duration, teacher_id || null, color, req.params.id]
+       teacher_id=$5, color=$6, one_time_week=$7 WHERE id=$8 RETURNING *`,
+      [name, day, time, duration, teacher_id || null, color, finalOneTimeWeek, req.params.id]
     );
 
     // Atualiza membros
