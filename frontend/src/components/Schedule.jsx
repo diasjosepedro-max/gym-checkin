@@ -123,6 +123,26 @@ export default function Schedule({ members, teachers, classes, reload }) {
     return { ...c, day: ov.day ?? c.day, name: ov.name ?? c.name, time: ov.time ?? c.time, duration: ov.duration ?? c.duration, color: ov.color ?? c.color, teacher_id: ov.teacher_id ?? c.teacher_id, teacher_name: ov.teacher_name ?? c.teacher_name };
   });
 
+  // Verifica se já existe outra aula no mesmo dia que colide com o horário dado
+  function findConflict(day, time, duration, excludeId) {
+    const s = toMins(time), e = s + duration;
+    return effectiveClasses.find(c => {
+      if (c.id === excludeId || c.day !== day) return false;
+      const cs = toMins(c.time), ce = cs + c.duration;
+      return s < ce && cs < e;
+    });
+  }
+
+  // Pede confirmação ao utilizador se o horário escolhido colidir com outra aula
+  async function checkConflict(day, time, duration, excludeId, actionLabel) {
+    const conflict = findConflict(day, time, duration, excludeId);
+    if (!conflict) return true;
+    return await confirmDialog(
+      `Já existe "${conflict.name}" ${DAYS[conflict.day]} às ${conflict.time}. ${actionLabel} mesmo assim?`,
+      { title:'Conflito de horário', confirmLabel:'Continuar' }
+    );
+  }
+
   async function loadFinancialClients() {
     try {
       const { data } = await api.get('/finance/clients');
@@ -140,6 +160,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
     if (!modal) return;
     setEditForm({
       name: modal.name,
+      day: modal.day,
       time: modal.time,
       duration: modal.duration,
       color: modal.color || '#85a800',
@@ -160,10 +181,13 @@ export default function Schedule({ members, teachers, classes, reload }) {
   }
 
   async function saveEdit() {
+    const ok = await checkConflict(editForm.day, editForm.time, editForm.duration, modal.id, 'Guardar');
+    if (!ok) return;
     try {
       if (weekOnly) {
         await api.post(`/classes/${modal.id}/override`, {
           week_date: getWeekMonday(),
+          day: editForm.day,
           name: editForm.name,
           time: editForm.time,
           duration: editForm.duration,
@@ -174,7 +198,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
       } else {
         await api.put(`/classes/${modal.id}`, {
           name: editForm.name,
-          day: modal.day,
+          day: editForm.day,
           time: editForm.time,
           duration: editForm.duration,
           color: editForm.color,
@@ -337,6 +361,8 @@ export default function Schedule({ members, teachers, classes, reload }) {
   // direct=false cria um override só para a semana atual (ou move uma aula
   // avulsa, que já é só desta semana por natureza).
   async function moveClass(cls, newDay, newTime, direct) {
+    const ok = await checkConflict(newDay, newTime, cls.duration, cls.id, 'Mover');
+    if (!ok) return;
     try {
       if (direct) {
         await api.put(`/classes/${cls.id}`, {
@@ -368,6 +394,8 @@ export default function Schedule({ members, teachers, classes, reload }) {
 
   async function createNewSlot() {
     if (!newForm.name.trim() || !newSlot) return;
+    const ok = await checkConflict(newSlot.day, newForm.time, newForm.duration, null, 'Criar');
+    if (!ok) return;
     try {
       const payload = {
         name: newForm.name.trim(), day: newSlot.day, time: newForm.time, duration: newForm.duration,
@@ -507,6 +535,12 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   <div>
                     <div className="modal-label">NOME</div>
                     <input className="input" value={editForm.name} onChange={e=>setEditForm(f=>({...f,name:e.target.value}))}/>
+                  </div>
+                  <div>
+                    <div className="modal-label">DIA</div>
+                    <select className="input" value={editForm.day} onChange={e=>setEditForm(f=>({...f,day:+e.target.value}))}>
+                      {DAYS.map((d,i)=><option key={i} value={i}>{d}</option>)}
+                    </select>
                   </div>
                   <div>
                     <div className="modal-label">HORA</div>
