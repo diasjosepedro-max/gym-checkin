@@ -345,9 +345,10 @@ export default function Finance() {
   // ── DIVISÃO DE LUCROS (sócias) ─────────────────────────────────────
   // Despesas fixas = todos os custos - o que é pago à Sara e à Cristina
   // (esse valor passa a ser repartido 50/50 entre as duas como despesa fixa delas).
+  // O IVA não entra aqui — é um imposto, não uma despesa do negócio a repartir.
   // O que sobra do total recebido depois disso é o lucro, dividido entre as duas
   // na proporção da sua contribuição (valor pago a cada uma / total recebido).
-  const custosTotais   = totalCosts + clientProfTotal + ivaTotal;
+  const custosTotais   = totalCosts + clientProfTotal;
   const [sara, cristina] = SOCIAS.map(name => teachers.find(t => t.name.trim().toLowerCase() === name.toLowerCase()));
   const saraPayout     = sara ? getClientProfTotal(sara.id) : 0;
   const cristinaPayout = cristina ? getClientProfTotal(cristina.id) : 0;
