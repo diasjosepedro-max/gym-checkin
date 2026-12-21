@@ -26,6 +26,12 @@ db.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS one_time_week DATE`).catc
 // escolhendo "só esta semana"), sem alterar a aula permanente.
 db.query(`ALTER TABLE class_week_overrides ADD COLUMN IF NOT EXISTS day INTEGER`).catch(() => {});
 
+// Distingue a origem de uma sessão avulsa: TRUE se veio de uma aula permanente
+// que foi temporariamente marcada como avulsa (botão "tornar avulsa") — depois
+// de acontecer, volta sozinha a ser permanente. FALSE se foi criada já como
+// avulsa de raiz — depois de acontecer, desaparece (não volta a lado nenhum).
+db.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS reverts_to_permanent BOOLEAN DEFAULT FALSE`).catch(() => {});
+
 // GET overrides para uma semana
 router.get('/overrides', async (req, res) => {
   try {
@@ -43,6 +49,17 @@ router.get('/overrides', async (req, res) => {
 // GET todas as aulas com membros (permanentes + sessões avulsas ainda não decorridas)
 router.get('/', async (req, res) => {
   try {
+    // Antes de listar: qualquer sessão avulsa que veio de uma aula permanente
+    // (reverts_to_permanent) e cujo dia agendado já passou volta sozinha a ser
+    // permanente (one_time_week=NULL). As criadas já como avulsas de raiz não
+    // entram aqui — continuam simplesmente escondidas pelo filtro abaixo depois
+    // de passar o dia, e não revertem para lado nenhum.
+    await db.query(`
+      UPDATE classes SET one_time_week = NULL, reverts_to_permanent = false
+      WHERE one_time_week IS NOT NULL AND reverts_to_permanent = true
+        AND (one_time_week + day) < CURRENT_DATE
+    `);
+
     // Uma sessão avulsa só desaparece depois do PRÓPRIO DIA agendado (one_time_week
     // + day dá a data exata), e não por já termos mudado de "semana corrente" —
     // isso evitava que uma sessão marcada para, p.ex., segunda-feira pudesse
@@ -106,12 +123,18 @@ router.put('/:id', async (req, res) => {
     const { name, day, time, duration, teacher_id, color, allowed_members, one_time_week } = req.body;
     // one_time_week so muda se vier explicito no pedido (null = tornar
     // permanente, uma data = tornar avulsa); se nao vier, mantem o que ja tinha.
-    const { rows: cur } = await db.query('SELECT one_time_week FROM classes WHERE id=$1', [req.params.id]);
-    const finalOneTimeWeek = ('one_time_week' in req.body) ? (one_time_week || null) : (cur[0]?.one_time_week || null);
+    // Só o botão "tornar avulsa/permanente" envia one_time_week explicitamente
+    // (editar normalmente ou arrastar uma sessão avulsa nunca o enviam), por
+    // isso é esse o sinal de que esta aula deve voltar sozinha a ser permanente
+    // depois de acontecer (reverts_to_permanent), em vez de desaparecer.
+    const { rows: cur } = await db.query('SELECT one_time_week, reverts_to_permanent FROM classes WHERE id=$1', [req.params.id]);
+    const togglingType = 'one_time_week' in req.body;
+    const finalOneTimeWeek = togglingType ? (one_time_week || null) : (cur[0]?.one_time_week || null);
+    const finalRevertsToPermanent = togglingType ? !!finalOneTimeWeek : (cur[0]?.reverts_to_permanent || false);
     const { rows } = await db.query(
       `UPDATE classes SET name=$1, day=$2, time=$3, duration=$4,
-       teacher_id=$5, color=$6, one_time_week=$7 WHERE id=$8 RETURNING *`,
-      [name, day, time, duration, teacher_id || null, color, finalOneTimeWeek, req.params.id]
+       teacher_id=$5, color=$6, one_time_week=$7, reverts_to_permanent=$9 WHERE id=$8 RETURNING *`,
+      [name, day, time, duration, teacher_id || null, color, finalOneTimeWeek, req.params.id, finalRevertsToPermanent]
     );
 
     // Atualiza membros

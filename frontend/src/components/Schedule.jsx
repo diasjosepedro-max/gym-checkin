@@ -550,7 +550,11 @@ export default function Schedule({ members, teachers, classes, reload }) {
                 <div className="modal-title">{editing ? 'EDITAR AULA' : modal.name.toUpperCase()}</div>
                 {!editing && <div style={{ fontFamily:'monospace', fontSize:12, color: modal.color }}>{DAYS[modal.day]} · {modal.time} · {modal.duration}min</div>}
                 {!editing && modal.teacher_name && <div style={{ display:'flex', alignItems:'center', gap:5, fontFamily:'monospace', fontSize:11, color:'var(--muted)', marginTop:4 }}><User size={11}/> {modal.teacher_name}</div>}
-                {!editing && modal.one_time_week && <div style={{ display:'flex', alignItems:'center', gap:5, fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}><Calendar size={11}/> Sessão avulsa — só esta semana</div>}
+                {!editing && modal.one_time_week && (
+                  <div style={{ display:'flex', alignItems:'center', gap:5, fontSize:10, fontWeight:700, color:'var(--accent)', marginTop:4 }}>
+                    <Calendar size={11}/> {modal.reverts_to_permanent ? 'Sessão avulsa — volta ao horário normal depois de hoje' : 'Sessão avulsa — desaparece depois de hoje'}
+                  </div>
+                )}
               </div>
               <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
                 {!editing && (
