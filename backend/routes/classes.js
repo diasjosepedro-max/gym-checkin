@@ -26,13 +26,6 @@ db.query(`ALTER TABLE classes ADD COLUMN IF NOT EXISTS one_time_week DATE`).catc
 // escolhendo "só esta semana"), sem alterar a aula permanente.
 db.query(`ALTER TABLE class_week_overrides ADD COLUMN IF NOT EXISTS day INTEGER`).catch(() => {});
 
-function getWeekMonday(d = new Date()) {
-  const day = d.getDay() || 7;
-  const monday = new Date(d);
-  if (day !== 1) monday.setDate(monday.getDate() - (day - 1));
-  return monday.toISOString().slice(0, 10);
-}
-
 // GET overrides para uma semana
 router.get('/overrides', async (req, res) => {
   try {
@@ -47,17 +40,20 @@ router.get('/overrides', async (req, res) => {
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
-// GET todas as aulas com membros (permanentes + sessões avulsas desta semana)
+// GET todas as aulas com membros (permanentes + sessões avulsas ainda não decorridas)
 router.get('/', async (req, res) => {
   try {
-    const week = req.query.week || getWeekMonday();
+    // Uma sessão avulsa só desaparece depois do PRÓPRIO DIA agendado (one_time_week
+    // + day dá a data exata), e não por já termos mudado de "semana corrente" —
+    // isso evitava que uma sessão marcada para, p.ex., segunda-feira pudesse
+    // desaparecer já no domingo anterior por o cálculo de semana ter avançado.
     const { rows: classes } = await db.query(`
       SELECT c.*, t.name AS teacher_name
       FROM classes c
       LEFT JOIN teachers t ON c.teacher_id = t.id
-      WHERE c.one_time_week IS NULL OR c.one_time_week = $1
+      WHERE c.one_time_week IS NULL OR (c.one_time_week + c.day) >= CURRENT_DATE
       ORDER BY c.day, c.time
-    `, [week]);
+    `);
 
     // Busca os membros de todas as aulas numa só query (em vez de uma por aula)
     const classIds = classes.map(c => c.id);
