@@ -52,6 +52,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
   const [newSlot, setNewSlot] = useState(null); // { day }
   const [newForm, setNewForm] = useState({ name:'', time:'08:00', duration:60, teacher_id:'', color:PALETTE[0], sporadic:true, members:[] });
   const [newAddClientVal, setNewAddClientVal] = useState('');
+  // Alternar entre vista semanal (quadro) e vista dia-a-dia (lista)
+  const [viewMode, setViewMode] = useState('week');
+  const [dayIdx, setDayIdx] = useState(todayIdx());
   const scale = rowPx / 60; // px por minuto, derivado da altura de linha medida
   // Arrastar uma aula para outro dia/hora
   const gridRef = useRef(null);
@@ -122,6 +125,8 @@ export default function Schedule({ members, teachers, classes, reload }) {
     if (!ov) return c;
     return { ...c, day: ov.day ?? c.day, name: ov.name ?? c.name, time: ov.time ?? c.time, duration: ov.duration ?? c.duration, color: ov.color ?? c.color, teacher_id: ov.teacher_id ?? c.teacher_id, teacher_name: ov.teacher_name ?? c.teacher_name };
   });
+
+  const dayClassesSorted = effectiveClasses.filter(c => c.day === dayIdx).sort((a,b) => toMins(a.time) - toMins(b.time));
 
   async function loadFinancialClients() {
     try {
@@ -369,6 +374,13 @@ export default function Schedule({ members, teachers, classes, reload }) {
     setNewAddClientVal('');
   }
 
+  // Abre o popup de nova sessão a partir da vista dia-a-dia (sem coordenadas de clique)
+  function openNewSlotForDay(d) {
+    setNewForm({ name:'', time:'08:00', duration:60, teacher_id:'', color:PALETTE[0], sporadic:true, members:[] });
+    setNewAddClientVal('');
+    setNewSlot({ day: d });
+  }
+
   async function createNewSlot() {
     if (!newForm.name.trim() || !newSlot) return;
     try {
@@ -392,10 +404,59 @@ export default function Schedule({ members, teachers, classes, reload }) {
   return (
     <div>
       <div className="sec-title">
-        <span>QUADRO SEMANAL</span>
-        <span className="today-label">{new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()}</span>
+        <span>{viewMode === 'week' ? 'QUADRO SEMANAL' : 'VISTA DIÁRIA'}</span>
+        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+          <div style={{ display:'flex', gap:3, background:'var(--card2)', padding:3, borderRadius:8 }}>
+            <button onClick={()=>setViewMode('week')} style={{ fontSize:10, fontWeight:700, letterSpacing:1, padding:'5px 11px', borderRadius:6, border:'none', cursor:'pointer', background:viewMode==='week'?'var(--accent)':'transparent', color:viewMode==='week'?'#fff':'var(--muted)' }}>SEMANA</button>
+            <button onClick={()=>setViewMode('day')} style={{ fontSize:10, fontWeight:700, letterSpacing:1, padding:'5px 11px', borderRadius:6, border:'none', cursor:'pointer', background:viewMode==='day'?'var(--accent)':'transparent', color:viewMode==='day'?'#fff':'var(--muted)' }}>DIA</button>
+          </div>
+          <span className="today-label">{new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()}</span>
+        </div>
       </div>
 
+      {viewMode === 'day' ? (
+        <div>
+          <div style={{ display:'flex', gap:6, marginBottom:14, overflowX:'auto', paddingBottom:2 }}>
+            {DAYS.map((_,i) => {
+              const isSel = i === dayIdx;
+              const isT = i === tIdx;
+              return (
+                <button key={i} onClick={()=>setDayIdx(i)} style={{ flex:'1 1 0', minWidth:48, textAlign:'center', padding:'8px 4px', borderRadius:8, cursor:'pointer', border:isSel?'1px solid var(--accent)':'1px solid var(--border)', background:isSel?'var(--accent-bg)':'var(--card)' }}>
+                  <div style={{ fontSize:10, fontWeight:900, letterSpacing:1, color:isSel?'var(--accent)':(isT?'var(--accent)':'var(--muted)') }}>{DSHORT[i]}</div>
+                  {isT && <div style={{ fontSize:7, color:'var(--accent)', fontWeight:700, marginTop:1 }}>HOJE</div>}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10, flexWrap:'wrap', gap:8 }}>
+            <div style={{ fontFamily:'Playfair Display, Georgia, serif', fontSize:18, fontWeight:700 }}>{DAYS[dayIdx]}</div>
+            <button onClick={()=>openNewSlotForDay(dayIdx)} style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:11, fontWeight:700, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'var(--accent-bg)', border:'1px solid var(--accent)', color:'var(--accent)' }}>+ Nova sessão</button>
+          </div>
+
+          {dayClassesSorted.length === 0 ? (
+            <p style={{ fontFamily:'monospace', fontSize:12, color:'var(--muted)', textAlign:'center', padding:'30px 0' }}>Sem sessões neste dia</p>
+          ) : dayClassesSorted.map(cls => {
+            const color = cls.color || '#85a800';
+            const total = (cls.allowed_members || []).length;
+            const endMins = toMins(cls.time) + cls.duration;
+            const endTime = `${String(Math.floor(endMins/60)).padStart(2,'0')}:${String(endMins%60).padStart(2,'0')}`;
+            return (
+              <div key={cls.id} onClick={()=>openModal(cls)} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 14px', marginBottom:8, background:'var(--card)', border:'1px solid var(--border)', borderLeft:`4px solid ${color}`, borderRadius:10, cursor:'pointer' }}>
+                <div style={{ fontFamily:'monospace', fontSize:12, fontWeight:700, color, minWidth:92 }}>{cls.time}–{endTime}</div>
+                <div style={{ flex:1, minWidth:0 }}>
+                  <div style={{ fontWeight:700, fontSize:14, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+                    {cls.name}
+                    {cls.one_time_week && <Calendar size={10} style={{ marginLeft:5, opacity:.7, verticalAlign:-1 }}/>}
+                  </div>
+                  {cls.teacher_name && <div style={{ display:'flex', alignItems:'center', gap:4, fontSize:11, color:'var(--muted)', marginTop:2 }}><User size={10}/> {cls.teacher_name}</div>}
+                </div>
+                {total > 0 && <div style={{ fontFamily:'monospace', fontSize:10, color:'var(--muted)', whiteSpace:'nowrap' }}>{total} cliente{total !== 1 ? 's' : ''}</div>}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <div className="sch-scroll" ref={scrollRef} style={boxH ? { height:boxH, overflow:'hidden' } : undefined}>
         <div ref={gridRef} className="sch-grid" style={{ gridTemplateColumns: `${TW}px repeat(7,1fr)`, gridTemplateRows: `${HEADER_H}px repeat(${E-S},${rowPx}px)`, height:'100%' }}>
 
@@ -475,6 +536,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
           })}
         </div>
       </div>
+      )}
 
       {/* Modal */}
       {modal && (
