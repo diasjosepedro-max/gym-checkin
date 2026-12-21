@@ -198,6 +198,20 @@ router.post('/:id/override', async (req, res) => {
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
+// DELETE override semanal de uma aula para uma semana específica. Usado
+// quando uma alteração "para sempre" (editar sem "só esta semana", ou
+// arrastar escolhendo "para sempre") deve substituir de vez um override
+// temporário que já estivesse ativo nessa mesma semana — senão o override
+// antigo continuava a "tapar" o valor novo até a semana acabar.
+router.delete('/:id/override', async (req, res) => {
+  try {
+    const { week } = req.query;
+    if (!week) return res.json({ success: true });
+    await db.query('DELETE FROM class_week_overrides WHERE class_id=$1 AND week_date=$2', [req.params.id, week]);
+    res.json({ success: true });
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
+});
+
 // DELETE remover aula
 router.delete('/:id', async (req, res) => {
   try {

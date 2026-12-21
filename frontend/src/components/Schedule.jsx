@@ -119,6 +119,15 @@ export default function Schedule({ members, teachers, classes, reload }) {
     } catch {}
   }
 
+  // Remove um eventual override "só esta semana" desta aula. Usado sempre que
+  // uma alteração é feita "para sempre" (editar sem marcar "só esta semana",
+  // ou arrastar escolhendo "para sempre"), para o valor novo não continuar a
+  // ser tapado pelo override antigo até a semana acabar.
+  async function clearThisWeekOverride(classId) {
+    try { await api.delete(`/classes/${classId}/override`, { params: { week: getWeekMonday() } }); } catch {}
+    await loadOverrides();
+  }
+
   // Aplica overrides semanais sobre as aulas base
   const effectiveClasses = classes.map(c => {
     const ov = overrides.find(o => o.class_id === c.id);
@@ -188,6 +197,9 @@ export default function Schedule({ members, teachers, classes, reload }) {
           teacher_id: editForm.teacher_id || null,
           allowed_members: editForm.allowed_members,
         });
+        // Edição "para sempre": um override ativo nesta semana não pode
+        // continuar a tapar os valores novos até a semana acabar.
+        await clearThisWeekOverride(modal.id);
         await reload();
       }
       setEditing(false);
@@ -232,6 +244,7 @@ export default function Schedule({ members, teachers, classes, reload }) {
           allowed_members: (modal.allowed_members || []).map(m => m.id),
           one_time_week: turningPermanent ? null : getWeekMonday(),
         });
+        await clearThisWeekOverride(modal.id);
         setModal(null);
         await reload();
         toast(turningPermanent ? 'Agora é permanente!' : 'Agora é avulsa!');
@@ -352,6 +365,8 @@ export default function Schedule({ members, teachers, classes, reload }) {
           teacher_id: cls.teacher_id || null, color: cls.color,
           allowed_members: (cls.allowed_members || []).map(m => m.id),
         });
+        // Mover "para sempre": idem, substitui de vez um override desta semana.
+        await clearThisWeekOverride(cls.id);
         await reload();
       } else {
         // Só altera dia/hora para esta semana — não "congela" nome/cor/
@@ -609,13 +624,15 @@ export default function Schedule({ members, teachers, classes, reload }) {
                   ))}
                 </div>
 
-                <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:12, cursor:'pointer', marginBottom:12, padding:'10px 12px', background:'var(--accent-bg)', border:'1px solid var(--accent)', borderRadius:8 }}>
-                  <input type="checkbox" checked={weekOnly} onChange={e=>setWeekOnly(e.target.checked)}/>
-                  <div>
-                    <span style={{ color:'var(--accent)', fontWeight:600 }}>Só para esta semana</span>
-                    <span style={{ color:'var(--muted)', fontSize:10, marginLeft:8 }}>alteração temporária</span>
-                  </div>
-                </label>
+                {!modal.one_time_week && (
+                  <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:12, cursor:'pointer', marginBottom:12, padding:'10px 12px', background:'var(--accent-bg)', border:'1px solid var(--accent)', borderRadius:8 }}>
+                    <input type="checkbox" checked={weekOnly} onChange={e=>setWeekOnly(e.target.checked)}/>
+                    <div>
+                      <span style={{ color:'var(--accent)', fontWeight:600 }}>Só para esta semana</span>
+                      <span style={{ color:'var(--muted)', fontSize:10, marginLeft:8 }}>alteração temporária</span>
+                    </div>
+                  </label>
+                )}
 
                 {!weekOnly && (
                   <>
