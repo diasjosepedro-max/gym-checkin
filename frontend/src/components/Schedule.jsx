@@ -354,9 +354,11 @@ export default function Schedule({ members, teachers, classes, reload }) {
         });
         await reload();
       } else {
+        // Só altera dia/hora para esta semana — não "congela" nome/cor/
+        // professor, para que uma edição permanente feita depois continue
+        // a aparecer nesta semana mesmo com o dia/hora substituído.
         await api.post(`/classes/${cls.id}/override`, {
           week_date: getWeekMonday(), day: newDay, time: newTime,
-          name: cls.name, duration: cls.duration, color: cls.color, teacher_id: cls.teacher_id || null,
         });
         await loadOverrides();
       }

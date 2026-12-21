@@ -155,7 +155,10 @@ router.post('/:id/set-financial-members', async (req, res) => {
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
 });
 
-// POST override semanal de aula
+// POST override semanal de aula. Cada campo só é alterado se vier
+// explicito no pedido (ex: mover só dia/hora não deve "congelar" o
+// nome/cor/professor da aula nesse override, senão uma edição
+// permanente feita depois deixa de aparecer nessa semana).
 router.post('/:id/override', async (req, res) => {
   try {
     const { week_date, name, time, duration, color, teacher_id, day } = req.body;
@@ -163,9 +166,14 @@ router.post('/:id/override', async (req, res) => {
       INSERT INTO class_week_overrides (class_id, week_date, name, time, duration, color, teacher_id, day)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
       ON CONFLICT (class_id, week_date) DO UPDATE SET
-        name=$3, time=$4, duration=$5, color=$6, teacher_id=$7, day=COALESCE($8,class_week_overrides.day)
+        name=COALESCE($3,class_week_overrides.name),
+        time=COALESCE($4,class_week_overrides.time),
+        duration=COALESCE($5,class_week_overrides.duration),
+        color=COALESCE($6,class_week_overrides.color),
+        teacher_id=COALESCE($7,class_week_overrides.teacher_id),
+        day=COALESCE($8,class_week_overrides.day)
       RETURNING *`,
-      [req.params.id, week_date, name, time, duration, color, teacher_id || null, day ?? null]
+      [req.params.id, week_date, name ?? null, time ?? null, duration ?? null, color ?? null, teacher_id ?? null, day ?? null]
     );
     res.json(rows[0]);
   } catch(e) { console.error(e); res.status(500).json({ error: 'Erro interno do servidor' }); }
